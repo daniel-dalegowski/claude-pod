@@ -130,6 +130,18 @@ ENV PATH=/home/sandbox/.local/bin:$PATH
 RUN mkdir -p /home/sandbox/.local/bin \
     && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.tmux.conf
 
+# Default plugin: ponytail (https://github.com/DietrichGebert/ponytail), which
+# steers the agent toward the simplest solution that works. Installed as the
+# sandbox user so it lands in ~/.claude/plugins and is added to settings.json
+# (extraKnownMarketplaces + enabledPlugins). Neither step needs auth.
+# Its cost/token band and per-turn cost ledger are disabled: on a flat-rate
+# Claude subscription the dollar estimates are meaningless. The .ponytail-band
+# flag is what '/ponytail band off' writes; '/ponytail band' turns it back on.
+RUN su - sandbox -c 'claude plugin marketplace add DietrichGebert/ponytail \
+    && claude plugin install ponytail@ponytail --scope user \
+    && echo "{\"ledger\": \"false\"}" | claude plugin configure ponytail@ponytail --values-stdin \
+    && printf off > ~/.claude/.ponytail-band'
+
 # Short alias for running Claude Code with --dangerously-skip-permissions.
 # A wrapper script (not a .bashrc alias) so it works in non-interactive shells too.
 RUN printf '%s\n' \

@@ -11,7 +11,7 @@ Several projects solve the same basic problem and may be more effective in vario
 - [trekhleb/claude-pod](https://github.com/trekhleb/claude-pod) — Docker-based, same concept, broader compatibility
 - [EvanCarroll/claude-podman](https://github.com/EvanCarroll/claude-podman) — rootless Podman, simpler scope
 
-This project differs in that it targets NixOS specifically (distributed as a flake), adds GUI passthrough (Wayland/X11, GPU, audio), D-Bus integration for host-browser OAuth flows, and persistent session semantics.
+This project differs in that it targets NixOS specifically (packaged as a home-manager module), adds GUI passthrough (Wayland/X11, GPU, audio), D-Bus integration for host-browser OAuth flows, and persistent session semantics.
 
 ## Security scope and limitations
 
@@ -32,6 +32,7 @@ Use this for convenience and accidental-damage prevention when working with a tr
 - `bash`, `git`, `curl`, `build-essential`, Node.js LTS, Claude Code (`claude`)
 - `cla` alias for `claude --dangerously-skip-permissions`
 - Default agent-orchestration setup: a `debugger` subagent (for bugs that survive two fix attempts) and an `architect` subagent (for design-level problems and geometry/numerics/concurrency work), wired up via an Escalation section in `~/.claude/CLAUDE.md`
+- [ponytail](https://github.com/DietrichGebert/ponytail) Claude Code plugin installed and enabled by default, which steers the agent toward the simplest solution that works (its cost-estimate band and cost ledger are turned off, since they are meaningless on a flat-rate subscription)
 - Passwordless `sudo` scoped to `apt-get`/`apt`/`dpkg` only; `/usr/local` is owned by the sandbox user so `pip install`, `gem install`, `make install`, curl-based installers, etc. work without sudo
 - Wayland + X11/XWayland passthrough, GPU (`/dev/dri`), audio (PulseAudio/PipeWire), D-Bus
 - `xdg-open` wired through D-Bus so OAuth flows open in your host browser
@@ -47,27 +48,21 @@ Use this for convenience and accidental-damage prevention when working with a tr
 
 ## Install
 
-### Via Nix flake (recommended on NixOS)
+### Via home-manager (recommended on NixOS)
 
-Add the flake input, import the Home Manager module, and enable it:
-
-```nix
-inputs.claude-pod.url = "path:/home/daniel/Documents/claude-pod";
-```
+`nix/module.nix` is a plain home-manager module, imported by path -- no flake needed:
 
 ```nix
-imports = [ inputs.claude-pod.homeModules.default ];
+imports = [ /path/to/claude-pod/nix/module.nix ];
 
 programs.claude-pod.enable = true;
 ```
 
-`programs.claude-pod.package` can be set to override the package if needed (e.g. to pin a fork), but defaults to the flake's own build.
+`programs.claude-pod.package` can be set to override the package if needed (e.g. to pin a fork).
 
-Or run without installing:
+### Debian/Ubuntu
 
-```sh
-nix run /home/daniel/Documents/claude-pod
-```
+Install rootless Podman from the distro repos, then follow the manual steps below: `sudo apt install podman`. No Nix involved — the script and Containerfile are plain bash/Debian and work as-is.
 
 ### Manual
 
