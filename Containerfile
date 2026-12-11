@@ -110,7 +110,7 @@ RUN printf '%s\n' \
     '  "dangerouslySkipPermissions": true,' \
     '  "workspaceTrust": false,' \
     '  "permissions": {' \
-    '    "allow": ["Bash(*)", "Read(*)", "Edit(*)", "Write(*)", "WebFetch(*)", "WebSearch(*)", "NotebookEdit(*)", "Agent(*)"]' \
+    '    "allow": ["Bash(*)", "Read", "Edit", "Write", "WebFetch(*)", "WebSearch(*)", "NotebookEdit", "Agent(*)"]' \
     '  }' \
     '}' \
     > /home/sandbox/.claude/settings.json
