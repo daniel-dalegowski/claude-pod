@@ -1,0 +1,45 @@
+# Follows the README's Debian/Ubuntu install steps on a fresh runner and smoke-tests the result.
+# shortcut: GitHub has no Debian runners, so this uses Ubuntu (same apt/podman path); switch if one appears.
+name: Debian install
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install podman (README step)
+        run: sudo apt-get update && sudo apt-get install -y podman
+
+      - name: Symlink claude-pod onto PATH (README step)
+        run: |
+          mkdir -p ~/.local/bin
+          ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Run from outside the checkout so the script must resolve its files through the symlink.
+      - name: Build image
+        working-directory: /tmp
+        run: |
+          claude-pod --version
+          claude-pod --rebuild
+
+      - name: Smoke test a project container
+        run: |
+          mkdir -p /tmp/project && touch /tmp/project/marker
+          cd /tmp/project
+          # claude-pod uses 'podman exec -it'; script(1) supplies the TTY CI lacks and returns the inner exit code.
+          script -qec "claude-pod -- bash -c '
+            set -e
+            test -f /workspace/marker
+            claude --version
+            command -v cla
+            grep -q ponytail ~/.claude/settings.json
+          '" /dev/null
+          claude-pod --list | grep -q /tmp/project
+          claude-pod --down
