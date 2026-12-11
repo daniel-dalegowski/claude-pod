@@ -7,7 +7,7 @@
 #   claude-pod --down | --stop        Stop and remove this project's container
 #   claude-pod --list                 List all running claude-pod containers
 #   claude-pod --prune                Force-stop all claude-pod containers
-#   claude-pod --rebuild              Rebuild the base sandbox image
+#   claude-pod --rebuild [--no-cache] Rebuild the base sandbox image
 #   claude-pod --fix-dns              Refresh /etc/resolv.conf from the host
 #   claude-pod --version              Print the claude-pod version
 #   claude-pod --help                 Show this help
@@ -49,6 +49,8 @@ OPTIONS:
   --list                List all running claude-pod containers
   --prune               Force-stop and remove all claude-pod containers
   --rebuild             Rebuild the base sandbox image
+  --no-cache            With --rebuild: ignore cached layers, so the latest
+                        Claude Code, plugins and Debian updates are fetched
   --fix-dns             Refresh /etc/resolv.conf inside this project's
                         container from the host's current one. Long-lived
                         containers keep a snapshot of resolv.conf taken at
@@ -113,7 +115,9 @@ rebuild_image() {
         exit 1
     fi
     echo "Building ${IMAGE_NAME} from ${containerfile} ..."
-    podman build \
+    local cache_args=()
+    $NO_CACHE && cache_args=(--no-cache)
+    podman build "${cache_args[@]}" \
         --build-arg "USER_UID=$(id -u)" \
         --build-arg "USER_GID=$(id -g)" \
         -t "$IMAGE_NAME" \
@@ -288,6 +292,7 @@ DO_DOWN=false
 DO_LIST=false
 DO_PRUNE=false
 DO_REBUILD=false
+NO_CACHE=false
 DO_FIX_DNS=false
 TRAILING_CMD=()
 HAS_TRAILING=false
@@ -300,6 +305,8 @@ while [[ $# -gt 0 ]]; do
             cmd_version; exit 0 ;;
         --rebuild)
             DO_REBUILD=true; shift ;;
+        --no-cache)
+            NO_CACHE=true; shift ;;
         --list)
             DO_LIST=true; shift ;;
         --prune)
@@ -337,6 +344,10 @@ done
 # Dispatch single-action subcommands that don't need a project directory
 # ---------------------------------------------------------------------------
 
+if $NO_CACHE && ! $DO_REBUILD; then
+    echo "Error: --no-cache only applies to --rebuild." >&2
+    exit 1
+fi
 if $DO_REBUILD; then rebuild_image; exit 0; fi
 if $DO_LIST;    then cmd_list;      exit 0; fi
 if $DO_PRUNE;   then cmd_prune;     exit 0; fi

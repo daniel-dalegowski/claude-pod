@@ -93,8 +93,11 @@ claude-pod --list
 # Force-stop all claude-pod containers
 claude-pod --prune
 
-# Rebuild the base image (e.g. after Claude Code updates)
+# Rebuild the base image after changing the Containerfile
 claude-pod --rebuild
+
+# Rebuild from scratch, fetching the latest Claude Code, plugins and Debian updates
+claude-pod --rebuild --no-cache
 
 # Print the claude-pod version
 claude-pod --version
@@ -112,13 +115,19 @@ Each project directory gets its own container, identified by a hash of the path.
 
 The base image is built automatically the first time you run `claude-pod` — no manual step required.
 
-To update it later (e.g. when a new Claude Code version is released):
+To pick up changes to the `Containerfile` or its supporting files:
 
 ```sh
 claude-pod --rebuild
 ```
 
-`--rebuild` re-runs `npm install -g @anthropic-ai/claude-code`, which pulls the latest published version from npm. It also rebuilds any other image layers, so Debian security updates will be picked up at the same time.
+`--rebuild` reuses cached layers, so steps that haven't changed are not re-run: Claude Code, the ponytail plugin and Debian packages stay at the versions from the last build. To fetch the latest of everything (e.g. when a new Claude Code version is released):
+
+```sh
+claude-pod --rebuild --no-cache
+```
+
+Running containers keep using the old image; stop them with `claude-pod --stop` (or `--prune`) and the next `claude-pod` starts from the new image. If claude-pod is installed through home-manager, run `home-manager switch` first so the rebuild uses your edited `Containerfile`.
 
 ## Network firewall extension point
 
