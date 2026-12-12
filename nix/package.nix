@@ -1,9 +1,11 @@
-{ stdenv, lib }:
+{ stdenv, lib, makeWrapper, xdg-dbus-proxy }:
 
 stdenv.mkDerivation {
   pname = "claude-pod";
   version = lib.fileContents ../VERSION;
   src = ../.;
+
+  nativeBuildInputs = [ makeWrapper ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -23,6 +25,7 @@ stdenv.mkDerivation {
     # Replace the runtime self-location with the fixed Nix store path so
     # 'podman build' finds the Containerfile and COPY sources correctly.
     sed -i "s|^SCRIPT_DIR=.*|SCRIPT_DIR=\"$datadir\"|" "$out/bin/claude-pod"
+    wrapProgram "$out/bin/claude-pod" --prefix PATH : ${lib.makeBinPath [ xdg-dbus-proxy ]}
 
     runHook postInstall
   '';

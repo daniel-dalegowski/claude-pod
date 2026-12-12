@@ -37,16 +37,15 @@ You are running inside a disposable Debian (trixie) container managed by claude-
 - Tool permissions are pre-approved in `~/.claude/settings.json`; all standard tools (Bash, Read, Edit, Write, WebFetch, etc.) are allowed without prompting
 
 ## Docker / containers
-- `docker` and `docker-compose` are available
-- When the host Podman socket is active, they connect to it via `/var/run/docker.sock` — Podman is Docker API-compatible so `docker build`, `docker run`, `docker compose up`, etc. all work
-- Containers you start this way are siblings on the host Podman, not nested inside this container — they bind to the host network namespace the same way this container does
-- If `/var/run/docker.sock` is absent, the host socket was not running when this container started; the user can run `systemctl --user start podman.socket` and then restart the container
+- The `docker` and `docker-compose` CLIs are installed, but they only work if the user started this container with `claude-pod --docker`, which mounts the host Podman/Docker socket at `/var/run/docker.sock`
+- If `/var/run/docker.sock` is absent, the container was started without `--docker` (the default, because the socket gives access to the whole host filesystem). Don't try to work around it: tell the user the task needs Docker and that they can run `claude-pod --down`, then `claude-pod --docker`
+- When the socket is present, Podman is Docker API-compatible so `docker build`, `docker run`, `docker compose up`, etc. all work. Containers you start are siblings on the host Podman, not nested inside this container, and bind to the host network namespace the same way this container does
 
 ## Display and browser
 - Wayland and X11 are passed through from the host display
 - GUI applications you launch will appear on the host desktop via XWayland
 - `SDL_VIDEODRIVER=x11` is set globally — SDL2/pygame apps go through XWayland rather than native Wayland (native Wayland silently fails to show windows in this passthrough setup)
-- `xdg-open <url>` opens URLs in the host browser via D-Bus portal
+- `xdg-open <url>` opens URLs in the host browser via the D-Bus desktop portal. Only the portals are reachable on the session bus; notifications, keyring and other host services are not
 - For CLI OAuth flows (e.g. `claude`, `gh auth login`), the browser will open automatically on the host
 - **Screenshot tools (`scrot`, `xwd`, GNOME D-Bus screenshot API) do not work inside the container** — the Wayland compositor blocks cross-process X11 capture for security reasons. To verify a GUI app is working, ask the user to look at their screen directly.
 

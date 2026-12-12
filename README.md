@@ -16,7 +16,7 @@ claude-pod --down   # end the session
 
 ## Install
 
-Requirements: rootless Podman. Wayland or X11 only if you want GUI passthrough; headless use works without either.
+Requirements: rootless Podman. Optional: `xdg-dbus-proxy`, so OAuth logins open your host browser (without it, the URL is printed for you to open). Wayland or X11 only if you want GUI passthrough; headless use works without either.
 
 **NixOS / home-manager:** import the module by path. It isn't a flake.
 
@@ -26,7 +26,7 @@ programs.claude-pod.enable = true;
 # programs.claude-pod.package = ...;   # optional override, e.g. a fork
 ```
 
-**Debian/Ubuntu and other distros:** `sudo apt install podman`, then symlink the script onto your `$PATH` from a checkout of this repo. The script finds its `Containerfile` and the other files it needs through the symlink.
+**Debian/Ubuntu and other distros:** `sudo apt install podman xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script finds its `Containerfile` and the other files it needs through the symlink.
 
 ```sh
 ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
@@ -37,6 +37,7 @@ ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
 | Command | Effect |
 |---|---|
 | `claude-pod [DIR]` / `--path DIR` | Start or attach a shell. Defaults to the current directory. |
+| `claude-pod --docker` | Start with the host Podman/Docker socket mounted, so `docker` works inside. **Unsafe**, see [Security limits](#security-limits). Only applies when the container starts; `--down` first to switch. |
 | `claude-pod -- CMD ...` | Run one command in the container and return. The container keeps running. |
 | `claude-pod --down` / `--stop` | Stop and remove this project's container |
 | `claude-pod --fix-dns` | Copy the host's current `/etc/resolv.conf` into the container (after switching wifi, hotspot or VPN) |
@@ -75,17 +76,17 @@ The image builds automatically on first run. After editing the `Containerfile`, 
 **Host integration:**
 - Host networking: a port bound inside the container is reachable on the host at the same number
 - Display: Wayland and X11/XWayland (SDL is set to X11), GPU via `/dev/dri`, PulseAudio/PipeWire audio
-- D-Bus: `xdg-open` and `$BROWSER` open URLs in the host browser, for OAuth flows
-- Docker: the host Podman socket, or the Docker socket, is mounted at `/var/run/docker.sock`, so `docker` and `docker compose` start sibling containers on the host
+- D-Bus, filtered by `xdg-dbus-proxy` to the desktop portals only: `xdg-open` and `$BROWSER` open URLs in the host browser, for OAuth flows. Notifications, the keyring and other session services are not reachable.
+- Docker, only with `--docker`: the host Podman socket, or the Docker socket, is mounted at `/var/run/docker.sock`, so `docker` and `docker compose` start sibling containers on the host
 
 ## Security limits
 
 The sandbox keeps the agent away from your **filesystem**: no home directory, SSH keys or other projects. It is meant to prevent accidents when a trusted model works on your own code. It is **not** a security boundary against malicious input:
 
-- **Container socket:** when the host Podman or Docker socket is present, anything inside the container can start a container that mounts any host path. That defeats the filesystem isolation. To avoid it, stop the socket before starting claude-pod.
+- **Container socket:** with `--docker`, anything inside the container can start a container that mounts any host path. That defeats the filesystem isolation, so use it only when you need Docker. It is off by default.
 - **Network:** host networking and unrestricted outbound traffic, so data can be sent anywhere. There is no egress firewall yet; the `Containerfile` notes where one would go.
 - **Shared kernel:** this is a container, not a VM.
-- **Display and D-Bus passthrough** expose more of the host to whatever runs inside.
+- **Display passthrough** exposes more of the host to whatever runs inside: X11 clients can read keystrokes from, and send them to, other X11 windows. D-Bus is limited to the desktop portals, so the agent can ask the host to open URLs but not run host commands through the session bus.
 
 ## Prior work
 
