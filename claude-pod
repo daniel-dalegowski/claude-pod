@@ -45,6 +45,8 @@ Every container gets:
     opens the host browser. The rest of the host D-Bus session is not exposed.
   - ANTHROPIC_API_KEY forwarded if set on the host
 
+Set CLAUDE_POD_QUIET=1 to hide the launch banner (NO_COLOR drops its colour).
+
 OPTIONS:
   --path DIR            Use DIR as the project root  (default: current directory)
   --docker              Mount the host Podman/Docker socket so docker and
@@ -144,6 +146,34 @@ start_dbus_proxy() {
     done
     stop_dbus_proxy "$name"
     return 1
+}
+
+# Launch banner, shown only for interactive shells on a terminal.
+# Goes to stderr; silence with CLAUDE_POD_QUIET=1, drop colour with NO_COLOR.
+show_banner() {
+    [[ -t 2 && -z "${CLAUDE_POD_QUIET:-}" ]] || return 0
+    local container_name="$1" project_dir="$2"
+    local -a colors=(31 33 32 36 35)
+    local plain=false i=0 line
+    [[ -n "${NO_COLOR:-}" || "${TERM:-dumb}" == dumb ]] && plain=true
+    while IFS= read -r line; do
+        if $plain; then
+            printf '%s\n' "$line" >&2
+        else
+            printf '\e[1;%sm%s\e[0m\n' "${colors[i++ % ${#colors[@]}]}" "$line" >&2
+        fi
+    done <<'EOF'
+        __                __                           __
+  _____/ /___ ___  ______/ /__        ____  ____  ____/ /
+ / ___/ / __ `/ / / / __  / _ \______/ __ \/ __ \/ __  /
+/ /__/ / /_/ / /_/ / /_/ /  __/_____/ /_/ / /_/ / /_/ /
+\___/_/\__,_/\__,_/\__,_/\___/     / .___/\____/\__,_/
+                                  /_/
+EOF
+    local docker=off version=unknown
+    [[ "$(podman inspect --format '{{index .Config.Labels "claude-pod.docker"}}' "$container_name" 2>/dev/null)" == true ]] && docker=on
+    [[ -f "${SCRIPT_DIR}/VERSION" ]] && version="$(<"${SCRIPT_DIR}/VERSION")"
+    printf ' v%s  |  %s  |  docker: %s\n\n' "$version" "$project_dir" "$docker" >&2
 }
 
 # ---------------------------------------------------------------------------
@@ -478,5 +508,6 @@ if $HAS_TRAILING; then
     fi
     exec podman exec -it --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
+    show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
     exec podman exec -it --workdir /workspace "$CONTAINER_NAME" bash
 fi

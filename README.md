@@ -59,7 +59,7 @@ The image builds automatically on first run. After editing the `Containerfile`, 
 
 **Base:** Debian trixie, so a project's own install instructions work unchanged.
 
-**Tools:** bash, git, curl, wget, unzip, build-essential, tmux, Node.js LTS, Python 3 with pip, venv and uv, docker CLI and docker-compose.
+**Tools:** bash, git, curl, wget, unzip, build-essential, tmux, Helix editor (`hx`, high-contrast theme, default `$EDITOR`), Node.js LTS, Python 3 with pip, venv and uv, docker CLI and docker-compose.
 
 **Claude Code:**
 - `claude`, plus `cla`, a shortcut for `claude --dangerously-skip-permissions`
@@ -67,6 +67,7 @@ The image builds automatically on first run. After editing the `Containerfile`, 
 - `~/.claude/CLAUDE.md` describes the container to the agent, including escalation rules for its `debugger` and `architect` subagents
 - [ponytail](https://github.com/DietrichGebert/ponytail) plugin, which steers the agent toward the simplest working solution. Its cost band and cost ledger are off because they mean nothing on a flat-rate subscription.
 - `ANTHROPIC_API_KEY` passed in from the host if it is set. Without it, OAuth login opens in the host browser.
+- A launch banner when you open a shell. `CLAUDE_POD_QUIET=1` hides it; `NO_COLOR` drops its colour.
 
 **Installing packages:**
 - `sudo` without a password, limited to `apt-get`, `apt`, `dpkg` and `update-ca-certificates`

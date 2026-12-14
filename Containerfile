@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     python3-venv \
     tmux \
+    hx \
     locales \
     unzip \
     tar \
@@ -50,6 +51,14 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
 # Unpinned so 'claude-pod --rebuild' always pulls whatever is currently
 # published, including support for newly released models.
 RUN npm install -g @anthropic-ai/claude-code@latest
+
+# Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
+# grep color aliases commented out. Enable them in /etc/skel so useradd copies
+# them into the sandbox user's home below.
+RUN sed -i -e 's/^#force_color_prompt=yes/force_color_prompt=yes/' \
+           -e 's/^\( *\)#\(alias \(grep\|fgrep\|egrep\|dir\|vdir\)=\)/\1\2/' \
+           -e 's/^#\(export GCC_COLORS\)/\1/' \
+           /etc/skel/.bashrc
 
 # Create the sandbox user.
 # UID 1000 is the most common first-user UID on Linux.
@@ -115,6 +124,17 @@ RUN printf '%s\n' \
     '}' \
     > /home/sandbox/.claude/settings.json
 
+# Helix (hx) as the default editor, with its high-contrast theme.
+# true-color is forced because podman exec does not forward COLORTERM.
+RUN mkdir -p /home/sandbox/.config/helix && printf '%s\n' \
+    'theme = "dark_high_contrast"' \
+    '' \
+    '[editor]' \
+    'true-color = true' \
+    > /home/sandbox/.config/helix/config.toml
+ENV EDITOR=hx
+ENV VISUAL=hx
+
 # tmux defaults: large scrollback and mouse support
 RUN printf '%s\n' \
     'set -g default-terminal "tmux-256color"' \
@@ -128,7 +148,7 @@ RUN printf '%s\n' \
 ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 ENV PATH=/home/sandbox/.local/bin:$PATH
 RUN mkdir -p /home/sandbox/.local/bin \
-    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.tmux.conf
+    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.config /home/sandbox/.tmux.conf
 
 # Default plugin: ponytail (https://github.com/DietrichGebert/ponytail), which
 # steers the agent toward the simplest solution that works. Installed as the
