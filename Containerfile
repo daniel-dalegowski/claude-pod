@@ -54,8 +54,10 @@ RUN npm install -g @anthropic-ai/claude-code@latest
 
 # Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
 # grep color aliases commented out. Enable them in /etc/skel so useradd copies
-# them into the sandbox user's home below.
+# them into the sandbox user's home below. The prompt is recoloured pink/coral to
+# match the launch banner, so a pod shell is distinguishable from the host's green/blue.
 RUN sed -i -e 's/^#force_color_prompt=yes/force_color_prompt=yes/' \
+           -e 's/01;32m/01;38;5;211m/' -e 's/01;34m/01;38;5;173m/' \
            -e 's/^\( *\)#\(alias \(grep\|fgrep\|egrep\|dir\|vdir\)=\)/\1\2/' \
            -e 's/^#\(export GCC_COLORS\)/\1/' \
            /etc/skel/.bashrc
