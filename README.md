@@ -1,5 +1,9 @@
 # claude-pod
 
+<p align="center">
+  <img src="assets/logo.svg" alt="claude-pod" width="600">
+</p>
+
 A disposable [Podman](https://podman.io/) sandbox scoped to one project directory, for running Claude Code with `--dangerously-skip-permissions` without exposing your home directory or the rest of the host.
 
 - **One container per project.** The project is mounted at `/workspace`, and nothing else from your home directory is visible.
