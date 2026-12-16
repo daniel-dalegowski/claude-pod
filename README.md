@@ -4,33 +4,34 @@
   <img src="assets/logo.svg" alt="claude-pod" width="600">
 </p>
 
-A disposable [Podman](https://podman.io/) sandbox scoped to one project directory, for running Claude Code with `--dangerously-skip-permissions` without exposing your home directory or the rest of the host.
+A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run Claude Code with `--dangerously-skip-permissions`. All other parts of the filesystem remain unreachable from within the pod.
 
-- **One container per project.** The project is mounted at `/workspace`, and nothing else from your home directory is visible.
-- **Lasts the whole session.** Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `claude-pod --down` ends it.
-- **Throwaway.** Everything outside `/workspace` is gone when the container stops.
+- The project is mounted at `/workspace`, and nothing else from your home directory is visible.
+- Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `claude-pod --down` ends a container session.
+- Everything outside `/workspace` vanishes when the container is stopped such as installed packages, etc.
 
 ## Quick start
 
 ```sh
-claude-pod          # shell in the current project (builds the image on first run)
-cla                 # inside: claude --dangerously-skip-permissions
-claude-pod --down   # end the session
+claude-pod          # the current folder is mounted at /workspace 
+cla                 # runs `claude --dangerously-skip-permissions`
+oc                  # or opencode with OpenRouter, also without prompts
+ocp                 # or opencode with Phala, for more private inference
+claude-pod --down   # end the session after exiting the container
 ```
 
 ## Install
 
 Requirements: rootless Podman. Optional: `xdg-dbus-proxy`, so OAuth logins open your host browser (without it, the URL is printed for you to open). Wayland or X11 only if you want GUI passthrough; headless use works without either.
 
-**NixOS / home-manager:** import the module by path. It isn't a flake.
+**NixOS / home-manager:** import the module by path.
 
 ```nix
 imports = [ /path/to/claude-pod/nix/module.nix ];
 programs.claude-pod.enable = true;
-# programs.claude-pod.package = ...;   # optional override, e.g. a fork
 ```
 
-**Debian/Ubuntu and other distros:** `sudo apt install podman xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script finds its `Containerfile` and the other files it needs through the symlink.
+**Debian/Ubuntu and other distros:** `sudo apt install podman xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script should find its `Containerfile` and the other files it needs through the symlink.
 
 ```sh
 ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
@@ -48,7 +49,7 @@ ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
 | `claude-pod --list` | List running claude-pod containers |
 | `claude-pod --prune` | Stop all claude-pod containers |
 | `claude-pod --rebuild` | Rebuild the image, reusing cached layers |
-| `claude-pod --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, plugins and Debian updates |
+| `claude-pod --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, plugins and Debian updates |
 | `claude-pod --version` / `--help` | Print the version or the help text |
 
 The container name is a hash of the project path, so `--down` and `--fix-dns` must run from the same directory, or with the same `--path`, that started the container.
@@ -57,21 +58,27 @@ Example: `claude-pod -- cla -p "fix the bug"`
 
 ### Rebuilding
 
-The image builds automatically on first run. After editing the `Containerfile`, or to pick up a new Claude Code release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped. With home-manager, run `home-manager switch` before rebuilding so it uses your edited files.
+The image builds automatically on first run. If you editi the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding claude-pod so it uses your edited files.
 
-## What's in the container
+## Included by default in the container
 
-**Base:** Debian trixie, so a project's own install instructions work unchanged.
+**Base image:** Debian trixie.
 
-**Tools:** bash, git, curl, wget, unzip, build-essential, tmux, Helix editor (`hx`, high-contrast theme, default `$EDITOR`), Node.js LTS, Python 3 with pip, venv and uv, docker CLI and docker-compose.
+**Tools:** bash, git, curl, wget, unzip, build-essential, tmux, Helix editor (`hx`, high-contrast theme, default `$EDITOR`), Node.js LTS, Python 3 with pip, venv and uv. Docker CLI and docker-compose are available if the --docker flag was supplied.
 
 **Claude Code:**
 - `claude`, plus `cla`, a shortcut for `claude --dangerously-skip-permissions`
-- All tools pre-allowed in `~/.claude/settings.json`; auto-update off (rebuild the image to update)
-- `~/.claude/CLAUDE.md` describes the container to the agent, including escalation rules for its `debugger` and `architect` subagents
+- All tools pre-allowed in `~/.claude/settings.json`; auto-update off (rebuild the image to update Claude Code)
+- `~/.claude/CLAUDE.md` describes the container to the agent and includes escalation rules for its `debugger` and `architect` subagents--these employ more expensive models.
 - [ponytail](https://github.com/DietrichGebert/ponytail) plugin, which steers the agent toward the simplest working solution. Its cost band and cost ledger are off because they mean nothing on a flat-rate subscription.
 - `ANTHROPIC_API_KEY` passed in from the host if it is set. Without it, OAuth login opens in the host browser.
-- A launch banner when you open a shell. `CLAUDE_POD_QUIET=1` hides it; `NO_COLOR` drops its colour.
+- A launch banner when you open a shell. `CLAUDE_POD_QUIET=1` hides it; `NO_COLOR` drops its color.
+
+**opencode:**
+- `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
+- Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `claude-pod --down` first.
+- Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.
+- `ocp` requests zero data retention on every model call and turns session sharing off. It offers only the models listed in the `Containerfile`; add others there. Retention is Phala's provider policy, not something the TEE proves, and opencode does not verify Phala's attestation receipts. Commands and web fetches the agent runs use the normal internet.
 
 **Installing packages:**
 - `sudo` without a password, limited to `apt-get`, `apt`, `dpkg` and `update-ca-certificates`
@@ -90,6 +97,7 @@ The sandbox keeps the agent away from your **filesystem**: no home directory, SS
 
 - **Container socket:** with `--docker`, anything inside the container can start a container that mounts any host path. That defeats the filesystem isolation, so use it only when you need Docker. It is off by default.
 - **Network:** host networking and unrestricted outbound traffic, so data can be sent anywhere. There is no egress firewall yet; the `Containerfile` notes where one would go.
+- **API keys:** forwarded keys are readable by anything running in the container. Use dedicated keys with a spending limit.
 - **Shared kernel:** this is a container, not a VM.
 - **Display passthrough** exposes more of the host to whatever runs inside: X11 clients can read keystrokes from, and send them to, other X11 windows. D-Bus is limited to the desktop portals, so the agent can ask the host to open URLs but not run host commands through the session bus.
 

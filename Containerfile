@@ -52,6 +52,9 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
 # published, including support for newly released models.
 RUN npm install -g @anthropic-ai/claude-code@latest
 
+# Install opencode, also unpinned; run through the 'oc' and 'ocp' wrappers below.
+RUN npm install -g opencode-ai@latest
+
 # Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
 # grep color aliases commented out. Enable them in /etc/skel so useradd copies
 # them into the sandbox user's home below. The prompt is recoloured pink/coral to
@@ -172,6 +175,51 @@ RUN printf '%s\n' \
     > /usr/local/bin/cla \
     && chmod +x /usr/local/bin/cla
 
+# opencode counterparts of 'cla', each locked to one provider: 'oc' uses OpenRouter,
+# 'ocp' uses Phala. OPENCODE_CONFIG_CONTENT outranks a project's opencode.json, so a
+# project cannot switch providers or bring back permission prompts. Permissions are set
+# there rather than with --auto, which opencode rejects before a subcommand.
+# A Phala TEE does not rule out logging, so every ocp model also requests zero data
+# retention (zdr), which makes Phala refuse rather than fall back to a logging route.
+# shortcut: zdr is set per model, so ocp offers only the whitelist; add new models to both lists.
+RUN mkdir -p /usr/local/share/claude-pod \
+    && printf '%s\n' \
+    '{' \
+    '  "permission": "allow",' \
+    '  "autoupdate": false,' \
+    '  "enabled_providers": ["openrouter"],' \
+    '  "model": "openrouter/z-ai/glm-5.3"' \
+    '}' \
+    > /usr/local/share/claude-pod/oc.json \
+    && printf '%s\n' \
+    '{' \
+    '  "permission": "allow",' \
+    '  "autoupdate": false,' \
+    '  "share": "disabled",' \
+    '  "enabled_providers": ["phala"],' \
+    '  "model": "phala/z-ai/glm-5.3",' \
+    '  "small_model": "phala/z-ai/glm-5.3",' \
+    '  "provider": {' \
+    '    "phala": {' \
+    '      "whitelist": ["z-ai/glm-5.3", "deepseek/deepseek-v4.1-flash-1017", "qwen/qwen3.8-27b"],' \
+    '      "models": {' \
+    '        "z-ai/glm-5.3": {"options": {"provider": {"zdr": true}}},' \
+    '        "deepseek/deepseek-v4.1-flash-1017": {"options": {"provider": {"zdr": true}}},' \
+    '        "qwen/qwen3.8-27b": {"options": {"provider": {"zdr": true}}}' \
+    '      }' \
+    '    }' \
+    '  }' \
+    '}' \
+    > /usr/local/share/claude-pod/ocp.json \
+    && for cmd in oc ocp; do \
+        printf '%s\n' \
+        '#!/bin/bash' \
+        "export OPENCODE_CONFIG_CONTENT=\"\$(</usr/local/share/claude-pod/$cmd.json)\"" \
+        'exec opencode "$@"' \
+        > /usr/local/bin/$cmd \
+        && chmod +x /usr/local/bin/$cmd || exit 1; \
+    done
+
 # Mount point for the project directory
 RUN mkdir -p /workspace && chown "${USER_UID}:${USER_GID}" /workspace
 
@@ -194,7 +242,7 @@ RUN printf '%s\n' \
 
 # /usr/local is writable by sandbox so non-apt installers (pip, gem, make install,
 # cmake --install, curl-based scripts) can drop files there without sudo.
-# Placed after all root-level installs to /usr/local above (claude, cla, etc.).
+# Placed after all root-level installs to /usr/local above (claude, cla, opencode, etc.).
 RUN chown -R "${USER_UID}:${USER_GID}" /usr/local
 
 WORKDIR /workspace

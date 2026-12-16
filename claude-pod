@@ -43,7 +43,8 @@ Every container gets:
   - Display passthrough: Wayland (preferred) or X11 fallback, plus /dev/dri
   - Desktop portals only (via xdg-dbus-proxy): xdg-open inside the container
     opens the host browser. The rest of the host D-Bus session is not exposed.
-  - ANTHROPIC_API_KEY forwarded if set on the host
+  - ANTHROPIC_API_KEY, OPENROUTER_API_KEY (for oc) and PHALA_AI_API_KEY (for ocp)
+    forwarded if set on the host when the container starts
 
 Set CLAUDE_POD_QUIET=1 to hide the launch banner (NO_COLOR drops its colour).
 
@@ -58,7 +59,7 @@ OPTIONS:
   --prune               Force-stop and remove all claude-pod containers
   --rebuild             Rebuild the base sandbox image
   --no-cache            With --rebuild: ignore cached layers, so the latest
-                        Claude Code, plugins and Debian updates are fetched
+                        Claude Code, opencode, plugins and Debian updates are fetched
   --fix-dns             Refresh /etc/resolv.conf inside this project's
                         container from the host's current one. Long-lived
                         containers keep a snapshot of resolv.conf taken at
@@ -285,10 +286,13 @@ start_container() {
         --label "claude-pod.project=${project_dir}"
     )
 
-    # Forward API key if set on the host; absence is not an error.
-    if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
-        args+=(-e "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}")
-    fi
+    # Forward API keys if set on the host; absence is not an error.
+    local key
+    for key in ANTHROPIC_API_KEY OPENROUTER_API_KEY PHALA_AI_API_KEY; do
+        if [[ -n "${!key:-}" ]]; then
+            args+=(-e "${key}=${!key}")
+        fi
+    done
 
     # Display passthrough — Wayland preferred, X11 fallback.
     # Both can coexist (some apps fall back to X11 even when Wayland is active).

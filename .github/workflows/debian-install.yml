@@ -40,6 +40,12 @@ jobs:
             claude --version
             command -v cla
             grep -q ponytail ~/.claude/settings.json
+            export OPENROUTER_API_KEY=dummy PHALA_AI_API_KEY=dummy
+            oc models > /tmp/oc && grep -q ^openrouter/z-ai/glm-5.3 /tmp/oc
+            ! grep -qv ^openrouter/ /tmp/oc || exit 1
+            ocp models > /tmp/ocp && grep -c ^phala/ /tmp/ocp | grep -qx 3
+            ! grep -qv ^phala/ /tmp/ocp || exit 1
+            grep -c zdr /usr/local/share/claude-pod/ocp.json | grep -qx 3
           '" /dev/null
           claude-pod --list | grep -q /tmp/project
           claude-pod --down
