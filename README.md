@@ -1,23 +1,25 @@
-# claude-pod
+# parrock
 
 <p align="center">
-  <img src="assets/logo.svg" alt="claude-pod" width="600">
+  <img src="assets/logo.svg" alt="parrock" width="451">
 </p>
 
-A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run Claude Code with `--dangerously-skip-permissions`. All other parts of the filesystem remain unreachable from within the pod.
+*parrock*: the Old English word behind "paddock", a fenced field to run loose in.
+
+A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run coding agents (Claude Code or opencode) without permission prompts. All other parts of the filesystem remain unreachable from within the pod.
 
 - The project is mounted at `/workspace`, and nothing else from your home directory is visible.
-- Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `claude-pod --down` ends a container session.
+- Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `parrock --down` ends a container session.
 - Everything outside `/workspace` vanishes when the container is stopped such as installed packages, etc.
 
 ## Quick start
 
 ```sh
-claude-pod          # the current folder is mounted at /workspace 
+parrock             # the current folder is mounted at /workspace 
 cla                 # runs `claude --dangerously-skip-permissions`
 oc                  # or opencode with OpenRouter, also without prompts
 ocp                 # or opencode with Phala, for more private inference
-claude-pod --down   # end the session after exiting the container
+parrock --down      # end the session after exiting the container
 ```
 
 ## Install
@@ -27,38 +29,38 @@ Requirements: rootless Podman. Optional: `xdg-dbus-proxy`, so OAuth logins open 
 **NixOS / home-manager:** import the module by path.
 
 ```nix
-imports = [ /path/to/claude-pod/nix/module.nix ];
-programs.claude-pod.enable = true;
+imports = [ /path/to/parrock/nix/module.nix ];
+programs.parrock.enable = true;
 ```
 
 **Debian/Ubuntu and other distros:** `sudo apt install podman xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script should find its `Containerfile` and the other files it needs through the symlink.
 
 ```sh
-ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
+ln -s "$PWD/parrock" ~/.local/bin/parrock
 ```
 
 ## Usage
 
 | Command | Effect |
 |---|---|
-| `claude-pod [DIR]` / `--path DIR` | Start or attach a shell. Defaults to the current directory. |
-| `claude-pod --docker` | Start with the host Podman/Docker socket mounted, so `docker` works inside. **Unsafe**, see [Security limits](#security-limits). Only applies when the container starts; `--down` first to switch. |
-| `claude-pod -- CMD ...` | Run one command in the container and return. The container keeps running. |
-| `claude-pod --down` / `--stop` | Stop and remove this project's container |
-| `claude-pod --fix-dns` | Copy the host's current `/etc/resolv.conf` into the container (after switching wifi, hotspot or VPN) |
-| `claude-pod --list` | List running claude-pod containers |
-| `claude-pod --prune` | Stop all claude-pod containers |
-| `claude-pod --rebuild` | Rebuild the image, reusing cached layers |
-| `claude-pod --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, plugins and Debian updates |
-| `claude-pod --version` / `--help` | Print the version or the help text |
+| `parrock [DIR]` / `--path DIR` | Start or attach a shell. Defaults to the current directory. |
+| `parrock --docker` | Start with the host Podman/Docker socket mounted, so `docker` works inside. **Unsafe**, see [Security limits](#security-limits). Only applies when the container starts; `--down` first to switch. |
+| `parrock -- CMD ...` | Run one command in the container and return. The container keeps running. |
+| `parrock --down` / `--stop` | Stop and remove this project's container |
+| `parrock --fix-dns` | Copy the host's current `/etc/resolv.conf` into the container (after switching wifi, hotspot or VPN) |
+| `parrock --list` | List running parrock containers |
+| `parrock --prune` | Stop all parrock containers |
+| `parrock --rebuild` | Rebuild the image, reusing cached layers |
+| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, plugins and Debian updates |
+| `parrock --version` / `--help` | Print the version or the help text |
 
 The container name is a hash of the project path, so `--down` and `--fix-dns` must run from the same directory, or with the same `--path`, that started the container.
 
-Example: `claude-pod -- cla -p "fix the bug"`
+Example: `parrock -- cla -p "fix the bug"`
 
 ### Rebuilding
 
-The image builds automatically on first run. If you editi the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding claude-pod so it uses your edited files.
+The image builds automatically on first run. If you editi the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding parrock so it uses your edited files.
 
 ## Included by default in the container
 
@@ -72,11 +74,11 @@ The image builds automatically on first run. If you editi the `Containerfile` or
 - `~/.claude/CLAUDE.md` describes the container to the agent and includes escalation rules for its `debugger` and `architect` subagents--these employ more expensive models.
 - [ponytail](https://github.com/DietrichGebert/ponytail) plugin, which steers the agent toward the simplest working solution. Its cost band and cost ledger are off because they mean nothing on a flat-rate subscription.
 - `ANTHROPIC_API_KEY` passed in from the host if it is set. Without it, OAuth login opens in the host browser.
-- A launch banner when you open a shell. `CLAUDE_POD_QUIET=1` hides it; `NO_COLOR` drops its color.
+- A launch banner when you open a shell. `PARROCK_QUIET=1` hides it; `NO_COLOR` drops its color.
 
 **opencode:**
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
-- Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `claude-pod --down` first.
+- Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.
 - Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.
 - `ocp` requests zero data retention on every model call and turns session sharing off. It offers only the models listed in the `Containerfile`; add others there. Retention is Phala's provider policy, not something the TEE proves, and opencode does not verify Phala's attestation receipts. Commands and web fetches the agent runs use the normal internet.
 

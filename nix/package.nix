@@ -1,7 +1,7 @@
 { stdenv, lib, makeWrapper, xdg-dbus-proxy }:
 
 stdenv.mkDerivation {
-  pname = "claude-pod";
+  pname = "parrock";
   version = lib.fileContents ../VERSION;
   src = ../.;
 
@@ -13,7 +13,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    datadir="$out/share/claude-pod"
+    datadir="$out/share/parrock"
     install -Dm644 Containerfile       "$datadir/Containerfile"
     install -Dm644 container-xdg-open  "$datadir/container-xdg-open"
     install -Dm644 container-claude.md "$datadir/container-claude.md"
@@ -21,18 +21,18 @@ stdenv.mkDerivation {
     install -Dm644 agents/debugger.md  "$datadir/agents/debugger.md"
     install -Dm644 agents/architect.md "$datadir/agents/architect.md"
 
-    install -Dm755 claude-pod "$out/bin/claude-pod"
+    install -Dm755 parrock "$out/bin/parrock"
     # Replace the runtime self-location with the fixed Nix store path so
     # 'podman build' finds the Containerfile and COPY sources correctly.
-    sed -i "s|^SCRIPT_DIR=.*|SCRIPT_DIR=\"$datadir\"|" "$out/bin/claude-pod"
-    wrapProgram "$out/bin/claude-pod" --prefix PATH : ${lib.makeBinPath [ xdg-dbus-proxy ]}
+    sed -i "s|^SCRIPT_DIR=.*|SCRIPT_DIR=\"$datadir\"|" "$out/bin/parrock"
+    wrapProgram "$out/bin/parrock" --prefix PATH : ${lib.makeBinPath [ xdg-dbus-proxy ]}
 
     runHook postInstall
   '';
 
   meta = with lib; {
     description = "Ephemeral Podman sandbox for a single project directory";
-    mainProgram = "claude-pod";
+    mainProgram = "parrock";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
   };
 }

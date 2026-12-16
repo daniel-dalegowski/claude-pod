@@ -48,7 +48,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Claude Code globally (available to all users via /usr/local/bin).
-# Unpinned so 'claude-pod --rebuild' always pulls whatever is currently
+# Unpinned so 'parrock --rebuild' always pulls whatever is currently
 # published, including support for newly released models.
 RUN npm install -g @anthropic-ai/claude-code@latest
 
@@ -67,7 +67,7 @@ RUN sed -i -e 's/^#force_color_prompt=yes/force_color_prompt=yes/' \
 
 # Create the sandbox user.
 # UID 1000 is the most common first-user UID on Linux.
-# If your host UID differs, rebuild with: claude-pod --rebuild
+# If your host UID differs, rebuild with: parrock --rebuild
 # (The rebuild script passes --build-arg USER_UID=$(id -u) USER_GID=$(id -g))
 ARG USER_UID=1000
 ARG USER_GID=1000
@@ -182,7 +182,7 @@ RUN printf '%s\n' \
 # A Phala TEE does not rule out logging, so every ocp model also requests zero data
 # retention (zdr), which makes Phala refuse rather than fall back to a logging route.
 # shortcut: zdr is set per model, so ocp offers only the whitelist; add new models to both lists.
-RUN mkdir -p /usr/local/share/claude-pod \
+RUN mkdir -p /usr/local/share/parrock \
     && printf '%s\n' \
     '{' \
     '  "permission": "allow",' \
@@ -190,7 +190,7 @@ RUN mkdir -p /usr/local/share/claude-pod \
     '  "enabled_providers": ["openrouter"],' \
     '  "model": "openrouter/z-ai/glm-5.3"' \
     '}' \
-    > /usr/local/share/claude-pod/oc.json \
+    > /usr/local/share/parrock/oc.json \
     && printf '%s\n' \
     '{' \
     '  "permission": "allow",' \
@@ -210,11 +210,11 @@ RUN mkdir -p /usr/local/share/claude-pod \
     '    }' \
     '  }' \
     '}' \
-    > /usr/local/share/claude-pod/ocp.json \
+    > /usr/local/share/parrock/ocp.json \
     && for cmd in oc ocp; do \
         printf '%s\n' \
         '#!/bin/bash' \
-        "export OPENCODE_CONFIG_CONTENT=\"\$(</usr/local/share/claude-pod/$cmd.json)\"" \
+        "export OPENCODE_CONFIG_CONTENT=\"\$(</usr/local/share/parrock/$cmd.json)\"" \
         'exec opencode "$@"' \
         > /usr/local/bin/$cmd \
         && chmod +x /usr/local/bin/$cmd || exit 1; \
@@ -227,12 +227,12 @@ RUN mkdir -p /workspace && chown "${USER_UID}:${USER_GID}" /workspace
 # This runs as the sandbox user (which has NOPASSWD apt-get), so no root needed.
 RUN printf '%s\n' \
     '#!/bin/bash' \
-    'echo "[claude-pod] Refreshing package index..."' \
-    'sudo apt-get update -qq 2>&1 || echo "[claude-pod] Warning: apt-get update failed (continuing anyway)"' \
-    'echo "[claude-pod] Ready."' \
+    'echo "[parrock] Refreshing package index..."' \
+    'sudo apt-get update -qq 2>&1 || echo "[parrock] Warning: apt-get update failed (continuing anyway)"' \
+    'echo "[parrock] Ready."' \
     'exec sleep infinity' \
-    > /usr/local/bin/claude-pod-init \
-    && chmod +x /usr/local/bin/claude-pod-init
+    > /usr/local/bin/parrock-init \
+    && chmod +x /usr/local/bin/parrock-init
 
 # Egress firewall extension point:
 # To add a per-session outbound allowlist, place an init-firewall.sh here that
@@ -249,4 +249,4 @@ WORKDIR /workspace
 USER sandbox
 # sleep infinity ignores SIGTERM; skip straight to SIGKILL so --stop is instant.
 STOPSIGNAL SIGKILL
-CMD ["/usr/local/bin/claude-pod-init"]
+CMD ["/usr/local/bin/parrock-init"]

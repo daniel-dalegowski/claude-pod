@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# claude-pod — Ephemeral Podman sandbox for a single project directory.
+# parrock — Ephemeral Podman sandbox for a single project directory.
 #
 # Usage:
-#   claude-pod [--path DIR]           Start/attach interactive shell
-#   claude-pod --docker               Start with the host container socket (unsafe)
-#   claude-pod -- COMMAND [ARGS...]   Run one-off command, then return
-#   claude-pod --down | --stop        Stop and remove this project's container
-#   claude-pod --list                 List all running claude-pod containers
-#   claude-pod --prune                Force-stop all claude-pod containers
-#   claude-pod --rebuild [--no-cache] Rebuild the base sandbox image
-#   claude-pod --fix-dns              Refresh /etc/resolv.conf from the host
-#   claude-pod --version              Print the claude-pod version
-#   claude-pod --help                 Show this help
+#   parrock [--path DIR]           Start/attach interactive shell
+#   parrock --docker               Start with the host container socket (unsafe)
+#   parrock -- COMMAND [ARGS...]   Run one-off command, then return
+#   parrock --down | --stop        Stop and remove this project's container
+#   parrock --list                 List all running parrock containers
+#   parrock --prune                Force-stop all parrock containers
+#   parrock --rebuild [--no-cache] Rebuild the base sandbox image
+#   parrock --fix-dns              Refresh /etc/resolv.conf from the host
+#   parrock --version              Print the parrock version
+#   parrock --help                 Show this help
 
 set -euo pipefail
 
@@ -19,9 +19,9 @@ set -euo pipefail
 # Constants
 # ---------------------------------------------------------------------------
 
-IMAGE_NAME="claude-pod-sandbox"
-CONTAINER_PREFIX="claude-pod"
-APT_CACHE_VOLUME="claude-pod-apt-cache"
+IMAGE_NAME="parrock-sandbox"
+CONTAINER_PREFIX="parrock"
+APT_CACHE_VOLUME="parrock-apt-cache"
 
 # Containerfile lives next to this script (follow symlinks to find the real dir)
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -32,11 +32,11 @@ SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
 usage() {
     cat <<'EOF'
-Usage: claude-pod [OPTIONS] [-- COMMAND [ARGS...]]
+Usage: parrock [OPTIONS] [-- COMMAND [ARGS...]]
 
 Start or attach to an ephemeral Podman sandbox for the current project.
 The container lives for the duration of a working session and is not torn
-down when a shell closes — only 'claude-pod --down' ends it.
+down when a shell closes — only 'parrock --down' ends it.
 
 Every container gets:
   - Host networking: any port the container binds is reachable on the host
@@ -46,7 +46,7 @@ Every container gets:
   - ANTHROPIC_API_KEY, OPENROUTER_API_KEY (for oc) and PHALA_AI_API_KEY (for ocp)
     forwarded if set on the host when the container starts
 
-Set CLAUDE_POD_QUIET=1 to hide the launch banner (NO_COLOR drops its colour).
+Set PARROCK_QUIET=1 to hide the launch banner (NO_COLOR drops its colour).
 
 OPTIONS:
   --path DIR            Use DIR as the project root  (default: current directory)
@@ -55,8 +55,8 @@ OPTIONS:
                         can then start a container that mounts any host path.
                         Applies only when the container is first started.
   --down, --stop        Stop and remove this project's container
-  --list                List all running claude-pod containers
-  --prune               Force-stop and remove all claude-pod containers
+  --list                List all running parrock containers
+  --prune               Force-stop and remove all parrock containers
   --rebuild             Rebuild the base sandbox image
   --no-cache            With --rebuild: ignore cached layers, so the latest
                         Claude Code, opencode, plugins and Debian updates are fetched
@@ -65,7 +65,7 @@ OPTIONS:
                         containers keep a snapshot of resolv.conf taken at
                         creation time, which goes stale after switching
                         networks (e.g. wifi <-> mobile hotspot).
-  --version             Print the claude-pod version
+  --version             Print the parrock version
   -h, --help            Show this help
 
 TRAILING ARGS:
@@ -73,10 +73,10 @@ TRAILING ARGS:
                         The container is not stopped afterward.
 
 EXAMPLES:
-  claude-pod                               # interactive shell in /workspace
-  claude-pod --path ~/src/myproject        # explicit project directory
-  claude-pod --down                        # end the session
-  claude-pod -- claude --dangerously-skip-permissions -p "fix the bug"
+  parrock                               # interactive shell in /workspace
+  parrock --path ~/src/myproject        # explicit project directory
+  parrock --down                        # end the session
+  parrock -- claude --dangerously-skip-permissions -p "fix the bug"
 EOF
 }
 
@@ -114,7 +114,7 @@ require_image() {
 
 # Per-container directory holding the filtered D-Bus socket and the proxy's pid.
 proxy_dir_for() {
-    echo "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-pod/$1"
+    echo "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/parrock/$1"
 }
 
 stop_dbus_proxy() {
@@ -129,7 +129,7 @@ stop_dbus_proxy() {
 # Start xdg-dbus-proxy so the container reaches only the desktop portals
 # (enough for xdg-open / OAuth). The raw session bus would let anything inside
 # run arbitrary host commands, e.g. through the systemd user manager.
-# shortcut: a proxy outlives a container stopped outside claude-pod; it is
+# shortcut: a proxy outlives a container stopped outside parrock; it is
 # killed on the next start, --down or --prune for that project.
 start_dbus_proxy() {
     local name="$1" bus_addr="$2" dir
@@ -150,9 +150,9 @@ start_dbus_proxy() {
 }
 
 # Launch banner, shown only for interactive shells on a terminal.
-# Goes to stderr; silence with CLAUDE_POD_QUIET=1, drop colour with NO_COLOR.
+# Goes to stderr; silence with PARROCK_QUIET=1, drop colour with NO_COLOR.
 show_banner() {
-    [[ -t 2 && -z "${CLAUDE_POD_QUIET:-}" ]] || return 0
+    [[ -t 2 && -z "${PARROCK_QUIET:-}" ]] || return 0
     local container_name="$1" project_dir="$2"
     # Logo: pink→cyan (ls symlink colour) gradient. Info line and in-pod prompt use the Claude coral family (211, 173).
     local -a colors=(211 176 141 111 81 44)
@@ -164,17 +164,17 @@ show_banner() {
         else
             printf '\e[1;38;5;%sm%s\e[0m\n' "${colors[i++ % ${#colors[@]}]}" "$line" >&2
         fi
-    # ASCII art: "Slant" font, https://patorjk.com/software/taag/#p=display&f=Slant&t=claude-pod&x=none&v=4&h=4&w=80&we=false
+    # ASCII art: "Slant" font, https://patorjk.com/software/taag/#p=display&f=Slant&t=parrock&x=none&v=4&h=4&w=80&we=false
     done <<'EOF'
-        __                __                           __
-  _____/ /___ ___  ______/ /__        ____  ____  ____/ /
- / ___/ / __ `/ / / / __  / _ \______/ __ \/ __ \/ __  /
-/ /__/ / /_/ / /_/ / /_/ /  __/_____/ /_/ / /_/ / /_/ /
-\___/_/\__,_/\__,_/\__,_/\___/     / .___/\____/\__,_/
-                                  /_/
+                                      __
+    ____  ____ _______________  _____/ /__
+   / __ \/ __ `/ ___/ ___/ __ \/ ___/ //_/
+  / /_/ / /_/ / /  / /  / /_/ / /__/ ,<
+ / .___/\__,_/_/  /_/   \____/\___/_/|_|
+/_/
 EOF
     local docker=off version=unknown
-    [[ "$(podman inspect --format '{{index .Config.Labels "claude-pod.docker"}}' "$container_name" 2>/dev/null)" == true ]] && docker=on
+    [[ "$(podman inspect --format '{{index .Config.Labels "parrock.docker"}}' "$container_name" 2>/dev/null)" == true ]] && docker=on
     [[ -f "${SCRIPT_DIR}/VERSION" ]] && version="$(<"${SCRIPT_DIR}/VERSION")"
     if $plain; then
         printf ' v%s  |  %s  |  docker: %s\n\n' "$version" "$project_dir" "$docker" >&2
@@ -210,9 +210,9 @@ rebuild_image() {
 cmd_list() {
     local lines
     lines="$(podman ps --filter "name=${CONTAINER_PREFIX}-" \
-        --format "{{.Names}}\t{{.Status}}\t{{index .Labels \"claude-pod.project\"}}" 2>/dev/null || true)"
+        --format "{{.Names}}\t{{.Status}}\t{{index .Labels \"parrock.project\"}}" 2>/dev/null || true)"
     if [[ -z "$lines" ]]; then
-        echo "No claude-pod containers are running."
+        echo "No parrock containers are running."
         return
     fi
     printf "%-36s  %-20s  %s\n" "NAME" "STATUS" "PROJECT"
@@ -229,10 +229,10 @@ cmd_prune() {
     local ids
     ids="$(podman ps -q --filter "name=${CONTAINER_PREFIX}-" 2>/dev/null || true)"
     if [[ -z "$ids" ]]; then
-        echo "No claude-pod containers running."
+        echo "No parrock containers running."
         return
     fi
-    echo "Stopping all claude-pod containers..."
+    echo "Stopping all parrock containers..."
     echo "$ids" | xargs podman stop
     echo "Done. (--rm at creation time removes them automatically once stopped.)"
 }
@@ -276,14 +276,14 @@ start_container() {
         run
         --detach
         --name "$container_name"
-        --hostname "claude-pod"
+        --hostname "parrock"
         --rm
         --userns=keep-id
         --network=host
         --workdir /workspace
         -v "${project_dir}:/workspace:z"
         -v "${APT_CACHE_VOLUME}:/var/cache/apt/archives:z"
-        --label "claude-pod.project=${project_dir}"
+        --label "parrock.project=${project_dir}"
     )
 
     # Forward API keys if set on the host; absence is not an error.
@@ -332,8 +332,8 @@ start_container() {
             echo "Warning: xdg-dbus-proxy not installed; xdg-open will print URLs instead of opening the host browser." >&2
         elif start_dbus_proxy "$container_name" "$bus_addr"; then
             args+=(
-                -v "$(proxy_dir_for "$container_name"):/run/claude-pod-dbus"
-                -e "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/claude-pod-dbus/bus"
+                -v "$(proxy_dir_for "$container_name"):/run/parrock-dbus"
+                -e "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/parrock-dbus/bus"
             )
         else
             echo "Warning: xdg-dbus-proxy did not start; xdg-open will print URLs instead of opening the host browser." >&2
@@ -366,12 +366,12 @@ start_container() {
     if ! $with_docker; then
         :
     elif [[ -S "$podman_sock" ]]; then
-        args+=(-v "${podman_sock}:/var/run/docker.sock" --label "claude-pod.docker=true")
+        args+=(-v "${podman_sock}:/var/run/docker.sock" --label "parrock.docker=true")
     elif [[ -S "$docker_sock" ]]; then
         args+=(
             -v "${docker_sock}:/var/run/docker.sock"
             --group-add keep-groups
-            --label "claude-pod.docker=true"
+            --label "parrock.docker=true"
         )
     else
         echo "Warning: --docker given, but no Podman or Docker socket found (try: systemctl --user start podman.socket)." >&2
@@ -503,8 +503,8 @@ if ! is_running "$CONTAINER_NAME"; then
     start_container "$CONTAINER_NAME" "$PROJECT_DIR" "$DO_DOCKER"
 else
     echo "Attaching to existing container for ${PROJECT_DIR} ..."
-    if $DO_DOCKER && [[ "$(podman inspect --format '{{index .Config.Labels "claude-pod.docker"}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]]; then
-        echo "Warning: --docker ignored; this container was started without it. Run 'claude-pod --down' and start again with --docker." >&2
+    if $DO_DOCKER && [[ "$(podman inspect --format '{{index .Config.Labels "parrock.docker"}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]]; then
+        echo "Warning: --docker ignored; this container was started without it. Run 'parrock --down' and start again with --docker." >&2
     fi
 fi
 

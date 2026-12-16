@@ -16,25 +16,25 @@ jobs:
       - name: Install podman (README step)
         run: sudo apt-get update && sudo apt-get install -y podman xdg-dbus-proxy
 
-      - name: Symlink claude-pod onto PATH (README step)
+      - name: Symlink parrock onto PATH (README step)
         run: |
           mkdir -p ~/.local/bin
-          ln -s "$PWD/claude-pod" ~/.local/bin/claude-pod
+          ln -s "$PWD/parrock" ~/.local/bin/parrock
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       # Run from outside the checkout so the script must resolve its files through the symlink.
       - name: Build image
         working-directory: /tmp
         run: |
-          claude-pod --version
-          claude-pod --rebuild
+          parrock --version
+          parrock --rebuild
 
       - name: Smoke test a project container
         run: |
           mkdir -p /tmp/project && touch /tmp/project/marker
           cd /tmp/project
-          # claude-pod uses 'podman exec -it'; script(1) supplies the TTY CI lacks and returns the inner exit code.
-          script -qec "claude-pod -- bash -c '
+          # parrock uses 'podman exec -it'; script(1) supplies the TTY CI lacks and returns the inner exit code.
+          script -qec "parrock -- bash -c '
             set -e
             test -f /workspace/marker
             claude --version
@@ -45,7 +45,7 @@ jobs:
             ! grep -qv ^openrouter/ /tmp/oc || exit 1
             ocp models > /tmp/ocp && grep -c ^phala/ /tmp/ocp | grep -qx 3
             ! grep -qv ^phala/ /tmp/ocp || exit 1
-            grep -c zdr /usr/local/share/claude-pod/ocp.json | grep -qx 3
+            grep -c zdr /usr/local/share/parrock/ocp.json | grep -qx 3
           '" /dev/null
-          claude-pod --list | grep -q /tmp/project
-          claude-pod --down
+          parrock --list | grep -q /tmp/project
+          parrock --down

@@ -1,22 +1,22 @@
-# Home Manager module for claude-pod.
+# Home Manager module for parrock.
 #
 # Usage, in a home-manager config:
 #
-#   imports = [ /path/to/claude-pod/nix/module.nix ];
-#   programs.claude-pod.enable = true;
+#   imports = [ /path/to/parrock/nix/module.nix ];
+#   programs.parrock.enable = true;
 #
 { config, lib, pkgs, ... }:
 let
-  cfg = config.programs.claude-pod;
+  cfg = config.programs.parrock;
 in
 {
-  options.programs.claude-pod = {
-    enable = lib.mkEnableOption "claude-pod, an ephemeral Podman sandbox for Claude Code";
+  options.programs.parrock = {
+    enable = lib.mkEnableOption "parrock, an ephemeral Podman sandbox for coding agents";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ./package.nix { };
-      description = "The claude-pod package to install.";
+      description = "The parrock package to install.";
     };
   };
 
