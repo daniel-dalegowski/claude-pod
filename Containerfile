@@ -220,6 +220,12 @@ RUN mkdir -p /usr/local/share/parrock \
         && chmod +x /usr/local/bin/$cmd || exit 1; \
     done
 
+# Preinstall the plugin package opencode otherwise installs itself on first launch. Its
+# built-in installer hogs the process for minutes, and the first prompt hangs until it ends.
+RUN su - sandbox -c 'npm install --prefix ~/.config/opencode --no-audit --no-fund \
+        "@opencode-ai/plugin@$(opencode --version)" \
+    && rm -rf ~/.npm'
+
 # Mount point for the project directory
 RUN mkdir -p /workspace && chown "${USER_UID}:${USER_GID}" /workspace
 
