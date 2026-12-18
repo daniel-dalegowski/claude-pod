@@ -291,7 +291,8 @@ start_container() {
     local key
     for key in ANTHROPIC_API_KEY OPENROUTER_API_KEY PHALA_AI_API_KEY; do
         if [[ -n "${!key:-}" ]]; then
-            args+=(-e "${key}=${!key}")
+            # Name only: podman reads the value itself, keeping it out of the host process list.
+            args+=(-e "$key")
         fi
     done
 
@@ -308,7 +309,8 @@ start_container() {
         fi
     fi
     if [[ -n "${DISPLAY:-}" ]]; then
-        xhost +local: 2>/dev/null || true
+        # Only this user, not every local process; keep-id maps the container user to it.
+        xhost "+SI:localuser:$(id -un)" >/dev/null 2>&1 || true
         args+=(
             -v "/tmp/.X11-unix:/tmp/.X11-unix"
             -e "DISPLAY=${DISPLAY}"
@@ -475,6 +477,13 @@ PROJECT_DIR="$(realpath "$PROJECT_DIR")"
 
 if [[ ! -d "$PROJECT_DIR" ]]; then
     echo "Error: project directory does not exist: ${PROJECT_DIR}" >&2
+    exit 1
+fi
+
+# Mounting the home directory or anything above it (/, /home) would expose ~/.ssh, browser profiles, etc.
+HOME_REAL="$(realpath "$HOME")"
+if [[ "$PROJECT_DIR" == / || "$PROJECT_DIR" == "$HOME_REAL" || "$HOME_REAL" == "$PROJECT_DIR"/* ]]; then
+    echo "Error: refusing to use ${PROJECT_DIR} as the project directory; pick a project folder." >&2
     exit 1
 fi
 
