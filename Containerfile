@@ -51,10 +51,11 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
 # Install Claude Code globally (available to all users via /usr/local/bin).
 # Unpinned so 'parrock --rebuild' always pulls whatever is currently
 # published, including support for newly released models.
-RUN npm install -g @anthropic-ai/claude-code@latest
+# npm 12 blocks install scripts by default; claude and opencode need theirs to set up the native binary.
+RUN npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@latest
 
 # Install opencode, also unpinned; run through the 'oc' and 'ocp' wrappers below.
-RUN npm install -g opencode-ai@latest
+RUN npm install -g --allow-scripts=opencode-ai opencode-ai@latest
 
 # Install Phala's verifying proxy ('pap'), which 'ocp' runs opencode through.
 RUN npm install -g private-ai-proxy@latest
