@@ -527,7 +527,10 @@ if $HAS_TRAILING; then
         echo "Error: no command specified after '--'." >&2
         exit 1
     fi
-    exec podman exec -it --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
+    # -t only with a terminal: podman exec -t fails in scripts, cron and pipes.
+    exec_flags=(-i)
+    [[ -t 0 ]] && exec_flags+=(-t)
+    exec podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
     show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
     exec podman exec -it --workdir /workspace "$CONTAINER_NAME" bash

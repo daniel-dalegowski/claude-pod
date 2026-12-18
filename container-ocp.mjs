@@ -42,7 +42,12 @@ const count = result => [...receipts.values()].filter(r => r === result).length
 const proxyUrl = await new Promise(resolve => {
   let fatal = 'the proxy stopped before it was ready'
   createInterface({ input: proxy.stdout }).on('line', line => {
-    const event = JSON.parse(line)
+    let event
+    try {
+      event = JSON.parse(line)
+    } catch {
+      return // not an event (e.g. a launcher warning); crashing here would orphan opencode
+    }
     if (event.type === 'ready') resolve(event.proxy_url)
     if (event.type === 'fatal') fatal = event.message
     if (event.type === 'blocked') problems.add(`request blocked: ${event.detail ?? event.message ?? line}`)
