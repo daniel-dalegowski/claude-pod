@@ -120,12 +120,11 @@ COPY container-claude.md /home/sandbox/.claude/CLAUDE.md
 COPY agents/debugger.md /home/sandbox/.claude/agents/debugger.md
 COPY agents/architect.md /home/sandbox/.claude/agents/architect.md
 
-# Pre-configure Claude Code for the container: allow all tools and enable
-# dangerously-skip-permissions by default so 'cla' starts without consent prompts.
+# Pre-configure Claude Code for the container: allow all tools, and skip the
+# one-time confirmation of --dangerously-skip-permissions so 'cla' starts without it.
 RUN printf '%s\n' \
     '{' \
-    '  "dangerouslySkipPermissions": true,' \
-    '  "workspaceTrust": false,' \
+    '  "skipDangerousModePermissionPrompt": true,' \
     '  "permissions": {' \
     '    "allow": ["Bash(*)", "Read", "Edit", "Write", "WebFetch(*)", "WebSearch(*)", "NotebookEdit", "Agent(*)"]' \
     '  }' \
@@ -169,6 +168,16 @@ RUN su - sandbox -c 'claude plugin marketplace add DietrichGebert/ponytail \
     && claude plugin install ponytail@ponytail --scope user \
     && echo "{\"ledger\": \"false\"}" | claude plugin configure ponytail@ponytail --values-stdin \
     && printf off > ~/.claude/.ponytail-band'
+
+# Trust /workspace up front: every container starts with a fresh ~/.claude.json, so
+# Claude Code would otherwise ask once per container. No settings key does this; the
+# trust lives in ~/.claude.json, which the plugin step above may already have created.
+RUN su - sandbox -c "node -e '\
+const fs = require(\"fs\"), f = process.env.HOME + \"/.claude.json\"; \
+const c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, \"utf8\")) : {}; \
+c.projects ??= {}; \
+c.projects[\"/workspace\"] = { ...c.projects[\"/workspace\"], hasTrustDialogAccepted: true }; \
+fs.writeFileSync(f, JSON.stringify(c, null, 2));'"
 
 # Short alias for running Claude Code with --dangerously-skip-permissions.
 # A wrapper script (not a .bashrc alias) so it works in non-interactive shells too.
