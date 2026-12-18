@@ -522,6 +522,15 @@ fi
 # Exec: one-off command or interactive shell
 # ---------------------------------------------------------------------------
 
+# A TUI killed mid-session (e.g. by 'parrock --down' from another terminal) never
+# turns off the modes it set, leaving mouse moves typed into the shell as text.
+# Reset mouse reporting, focus events, bracketed paste, alt screen and cursor on exit.
+restore_terminal() {
+    [[ -t 1 ]] && printf '\e[?1000l\e[?1002l\e[?1003l\e[?1005l\e[?1006l\e[?1015l\e[?1004l\e[?2004l\e[?1049l\e[?25h'
+    return 0
+}
+trap restore_terminal EXIT
+
 if $HAS_TRAILING; then
     if [[ ${#TRAILING_CMD[@]} -eq 0 ]]; then
         echo "Error: no command specified after '--'." >&2
@@ -530,8 +539,8 @@ if $HAS_TRAILING; then
     # -t only with a terminal: podman exec -t fails in scripts, cron and pipes.
     exec_flags=(-i)
     [[ -t 0 ]] && exec_flags+=(-t)
-    exec podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
+    podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
     show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
-    exec podman exec -it --workdir /workspace "$CONTAINER_NAME" bash
+    podman exec -it --workdir /workspace "$CONTAINER_NAME" bash
 fi
