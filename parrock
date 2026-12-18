@@ -201,6 +201,7 @@ rebuild_image() {
     podman build "${cache_args[@]}" \
         --build-arg "USER_UID=$(id -u)" \
         --build-arg "USER_GID=$(id -g)" \
+        --build-arg "REBUILD_ID=$(date +%s)" \
         -t "$IMAGE_NAME" \
         -f "$containerfile" \
         "$SCRIPT_DIR"

@@ -50,7 +50,7 @@ ln -s "$PWD/parrock" ~/.local/bin/parrock
 | `parrock --fix-dns` | Copy the host's current `/etc/resolv.conf` into the container (after switching wifi, hotspot or VPN) |
 | `parrock --list` | List running parrock containers |
 | `parrock --prune` | Stop all parrock containers |
-| `parrock --rebuild` | Rebuild the image, reusing cached layers |
+| `parrock --rebuild` | Rebuild the image, reusing cached layers but fetching the current OpenRouter and Phala model lists |
 | `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, plugins and Debian updates |
 | `parrock --version` / `--help` | Print the version or the help text |
 
@@ -80,7 +80,8 @@ The image builds automatically on first run. If you editi the `Containerfile` or
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
 - Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.
 - Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.
-- `ocp` requests zero data retention on every model call and turns session sharing off. It offers only the models listed in the `Containerfile`; add others there. Retention is Phala's provider policy, not something the TEE proves, and opencode does not verify Phala's attestation receipts. Commands and web fetches the agent runs use the normal internet.
+- `ocp` requests zero data retention on every model call and turns session sharing off. It offers the tool-capable text models Phala listed when the image was built; `parrock --rebuild` refreshes the list. A model with no zero-retention route refuses requests. Phala routes some models to other hosts, such as Chutes, NEAR AI and Tinfoil. Retention is provider policy, not something the TEE proves. Commands and web fetches the agent runs use the normal internet.
+- `ocp` runs opencode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy also checks the signed receipt of each response, but only after delivery, so a bad one is a warning, not a block. A live count beside the prompt turns red and a message pops up if there is a problem, and `ocp` prints a summary when you exit. It accepts any genuine gateway build rather than a list of reviewed ones.
 
 **Installing packages:**
 - `sudo` without a password, limited to `apt-get`, `apt`, `dpkg` and `update-ca-certificates`

@@ -43,9 +43,12 @@ jobs:
             export OPENROUTER_API_KEY=dummy PHALA_AI_API_KEY=dummy
             oc models > /tmp/oc && grep -q ^openrouter/z-ai/glm-5.3 /tmp/oc
             ! grep -qv ^openrouter/ /tmp/oc || exit 1
-            ocp models > /tmp/ocp && grep -c ^phala/ /tmp/ocp | grep -qx 3
+            ocp models > /tmp/ocp && grep -q ^phala/z-ai/glm-5.3 /tmp/ocp
             ! grep -qv ^phala/ /tmp/ocp || exit 1
-            grep -c zdr /usr/local/share/parrock/ocp.json | grep -qx 3
+            test \$(grep -c zdr /usr/local/share/parrock/ocp.json) -eq \$(wc -l < /tmp/ocp)
+            # ocp must refuse to run when the verifying proxy fails.
+            mkdir /tmp/bad && ln -s /bin/false /tmp/bad/pap
+            ! PATH=/tmp/bad:\$PATH ocp models || exit 1
           '" /dev/null
           parrock --list | grep -q /tmp/project
           parrock --down

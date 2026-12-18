@@ -55,6 +55,9 @@ RUN npm install -g @anthropic-ai/claude-code@latest
 # Install opencode, also unpinned; run through the 'oc' and 'ocp' wrappers below.
 RUN npm install -g opencode-ai@latest
 
+# Install Phala's verifying proxy ('pap'), which 'ocp' runs opencode through.
+RUN npm install -g private-ai-proxy@latest
+
 # Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
 # grep color aliases commented out. Enable them in /etc/skel so useradd copies
 # them into the sandbox user's home below. The prompt is recoloured pink/coral to
@@ -181,7 +184,8 @@ RUN printf '%s\n' \
 # there rather than with --auto, which opencode rejects before a subcommand.
 # A Phala TEE does not rule out logging, so every ocp model also requests zero data
 # retention (zdr), which makes Phala refuse rather than fall back to a logging route.
-# shortcut: zdr is set per model, so ocp offers only the whitelist; add new models to both lists.
+# container-models.mjs, run further down, adds the model lists and the zdr settings.
+# 'ocp' is a script of its own (container-ocp.mjs) because it also runs Phala's proxy.
 RUN mkdir -p /usr/local/share/parrock \
     && printf '%s\n' \
     '{' \
@@ -198,33 +202,32 @@ RUN mkdir -p /usr/local/share/parrock \
     '  "share": "disabled",' \
     '  "enabled_providers": ["phala"],' \
     '  "model": "phala/z-ai/glm-5.3",' \
-    '  "small_model": "phala/z-ai/glm-5.3",' \
-    '  "provider": {' \
-    '    "phala": {' \
-    '      "whitelist": ["z-ai/glm-5.3", "deepseek/deepseek-v4.1-flash-1017", "qwen/qwen3.8-27b"],' \
-    '      "models": {' \
-    '        "z-ai/glm-5.3": {"options": {"provider": {"zdr": true}}},' \
-    '        "deepseek/deepseek-v4.1-flash-1017": {"options": {"provider": {"zdr": true}}},' \
-    '        "qwen/qwen3.8-27b": {"options": {"provider": {"zdr": true}}}' \
-    '      }' \
-    '    }' \
-    '  }' \
+    '  "small_model": "phala/z-ai/glm-5.3"' \
     '}' \
     > /usr/local/share/parrock/ocp.json \
-    && for cmd in oc ocp; do \
-        printf '%s\n' \
-        '#!/bin/bash' \
-        "export OPENCODE_CONFIG_CONTENT=\"\$(</usr/local/share/parrock/$cmd.json)\"" \
-        'exec opencode "$@"' \
-        > /usr/local/bin/$cmd \
-        && chmod +x /usr/local/bin/$cmd || exit 1; \
-    done
+    && printf '%s\n' \
+    '#!/bin/bash' \
+    'export OPENCODE_CONFIG_CONTENT="$(</usr/local/share/parrock/oc.json)"' \
+    'exec opencode "$@"' \
+    > /usr/local/bin/oc \
+    && chmod +x /usr/local/bin/oc
+COPY container-ocp.mjs /usr/local/bin/ocp
+COPY container-ocp-receipts.tsx /usr/local/share/parrock/ocp-receipts.tsx
+RUN chmod +x /usr/local/bin/ocp \
+    && echo '{ "plugin": ["./ocp-receipts.tsx"] }' > /usr/local/share/parrock/ocp-tui.json
 
 # Preinstall the plugin package opencode otherwise installs itself on first launch. Its
 # built-in installer hogs the process for minutes, and the first prompt hangs until it ends.
 RUN su - sandbox -c 'npm install --prefix ~/.config/opencode --no-audit --no-fund \
         "@opencode-ai/plugin@$(opencode --version)" \
     && rm -rf ~/.npm'
+
+# Add the models OpenRouter and Phala currently offer to oc.json and ocp.json.
+# 'parrock --rebuild' passes a new REBUILD_ID each time, so this step is never cached.
+COPY container-models.mjs /usr/local/share/parrock/container-models.mjs
+ARG REBUILD_ID=0
+RUN echo "Fetching model lists (${REBUILD_ID})" \
+    && node /usr/local/share/parrock/container-models.mjs /usr/local/share/parrock
 
 # Mount point for the project directory
 RUN mkdir -p /workspace && chown "${USER_UID}:${USER_GID}" /workspace

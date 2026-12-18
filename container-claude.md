@@ -39,6 +39,7 @@ You are running inside a disposable Debian (trixie) container managed by parrock
 ## Running opencode
 - `oc` runs opencode with OpenRouter and `ocp` runs it with Phala (zero data retention requested); both approve all tool calls without prompting
 - They need `OPENROUTER_API_KEY` and `PHALA_AI_API_KEY` respectively, passed in from the host when the container starts
+- `ocp` goes through Phala's verifying proxy (`pap`) and refuses to start if Phala's TEE attestation cannot be verified; there is no bypass
 - Use the wrappers rather than plain `opencode`, which can send prompts to any provider
 
 ## Docker / containers
