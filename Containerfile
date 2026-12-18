@@ -124,8 +124,7 @@ COPY agents/architect.md /home/sandbox/.claude/agents/architect.md
 
 # Pre-configure Claude Code for the container: allow all tools, and skip the
 # one-time confirmation of --dangerously-skip-permissions so 'cla' starts without it.
-# statusLine shows ponytail's mode badge; the plugin's SessionStart hook copies the
-# script into ~/.claude each session, so it exists by the time the badge is drawn.
+# statusLine shows ponytail's mode badge, using a script copied in with the plugin below.
 RUN printf '%s\n' \
     '{' \
     '  "skipDangerousModePermissionPrompt": true,' \
@@ -169,10 +168,13 @@ RUN mkdir -p /home/sandbox/.local/bin \
 # Its cost/token band and per-turn cost ledger are disabled: on a flat-rate
 # Claude subscription the dollar estimates are meaningless. The .ponytail-band
 # flag is what '/ponytail band off' writes; '/ponytail band' turns it back on.
+# The plugin refreshes the statusline script each session, but reports it as broken
+# if it is missing at the start of the first one.
 RUN su - sandbox -c 'claude plugin marketplace add DietrichGebert/ponytail \
     && claude plugin install ponytail@ponytail --scope user \
     && echo "{\"ledger\": \"false\"}" | claude plugin configure ponytail@ponytail --values-stdin \
-    && printf off > ~/.claude/.ponytail-band'
+    && printf off > ~/.claude/.ponytail-band \
+    && cp ~/.claude/plugins/marketplaces/ponytail/hooks/ponytail-statusline.sh ~/.claude/'
 
 # Trust /workspace up front: every container starts with a fresh ~/.claude.json, so
 # Claude Code would otherwise ask once per container. No settings key does this; the

@@ -42,10 +42,12 @@ jobs:
             grep -q ponytail ~/.claude/settings.json
             grep -q skipDangerousModePermissionPrompt ~/.claude/settings.json
             grep -q ponytail-statusline ~/.claude/settings.json
+            test -f ~/.claude/ponytail-statusline.sh
             grep -q hasTrustDialogAccepted ~/.claude.json
             export OPENROUTER_API_KEY=dummy PHALA_AI_API_KEY=dummy
             oc models > /tmp/oc && grep -q ^openrouter/z-ai/glm-5.3 /tmp/oc
             ! grep -qv ^openrouter/ /tmp/oc || exit 1
+            ! grep -q -e banana -e -image -e lyria /tmp/oc || exit 1
             ocp models > /tmp/ocp && grep -q ^phala/z-ai/glm-5.3 /tmp/ocp
             ! grep -qv ^phala/ /tmp/ocp || exit 1
             test \$(grep -c zdr /usr/local/share/parrock/ocp.json) -eq \$(wc -l < /tmp/ocp)

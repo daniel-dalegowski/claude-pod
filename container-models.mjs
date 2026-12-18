@@ -17,10 +17,12 @@ const [catalog, openrouter, phala] = await Promise.all([
   getJson('https://inference.phala.com/v1/models'),
 ])
 
-// opencode needs tool calls and text output. ':batch' models only work through OpenRouter's batch API.
+// opencode needs tool calls and text output. Models that also output images, audio or video are media
+// generators, except OpenRouter's own routers, which list whatever the models behind them can do.
+// ':batch' models only work through OpenRouter's batch API.
 const usable = m =>
   m.supported_parameters?.includes('tools') &&
-  (m.architecture ?? m).output_modalities.includes('text') &&
+  (m.id.startsWith('openrouter/') || (m.architecture ?? m).output_modalities.every(x => x === 'text')) &&
   !m.id.endsWith(':batch')
 
 // API prices are dollars per token (-1 when a router picks the model); opencode wants dollars per million.
@@ -59,6 +61,7 @@ function addToConfig(file, provider, offered, settings) {
 
 const orModels = openrouter.data.filter(usable)
 addToConfig('oc.json', 'openrouter', orModels, {
+  whitelist: orModels.map(m => m.id),
   models: Object.fromEntries(
     orModels.filter(m => !catalog.openrouter.models[m.id]).map(m => [m.id, describe(m)]),
   ),
