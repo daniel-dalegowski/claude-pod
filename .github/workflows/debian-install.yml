@@ -41,6 +41,7 @@ jobs:
             command -v cla
             grep -q ponytail ~/.claude/settings.json
             grep -q skipDangerousModePermissionPrompt ~/.claude/settings.json
+            grep -q ponytail-statusline ~/.claude/settings.json
             grep -q hasTrustDialogAccepted ~/.claude.json
             export OPENROUTER_API_KEY=dummy PHALA_AI_API_KEY=dummy
             oc models > /tmp/oc && grep -q ^openrouter/z-ai/glm-5.3 /tmp/oc

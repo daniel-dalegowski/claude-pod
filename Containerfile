@@ -45,7 +45,8 @@ RUN pip3 install uv
 # Install Node.js LTS via NodeSource
 RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
     && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g npm@latest
 
 # Install Claude Code globally (available to all users via /usr/local/bin).
 # Unpinned so 'parrock --rebuild' always pulls whatever is currently
@@ -122,9 +123,12 @@ COPY agents/architect.md /home/sandbox/.claude/agents/architect.md
 
 # Pre-configure Claude Code for the container: allow all tools, and skip the
 # one-time confirmation of --dangerously-skip-permissions so 'cla' starts without it.
+# statusLine shows ponytail's mode badge; the plugin's SessionStart hook copies the
+# script into ~/.claude each session, so it exists by the time the badge is drawn.
 RUN printf '%s\n' \
     '{' \
     '  "skipDangerousModePermissionPrompt": true,' \
+    '  "statusLine": {"type": "command", "command": "bash \"/home/sandbox/.claude/ponytail-statusline.sh\""},' \
     '  "permissions": {' \
     '    "allow": ["Bash(*)", "Read", "Edit", "Write", "WebFetch(*)", "WebSearch(*)", "NotebookEdit", "Agent(*)"]' \
     '  }' \
