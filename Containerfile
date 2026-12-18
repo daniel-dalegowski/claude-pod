@@ -60,6 +60,11 @@ RUN npm install -g --allow-scripts=opencode-ai opencode-ai@latest
 # Install Phala's verifying proxy ('pap'), which 'ocp' runs opencode through.
 RUN npm install -g private-ai-proxy@latest
 
+# Install Google's Antigravity CLI ('agy') with its official installer, which verifies
+# the download's checksum. Also unpinned. The test fails the build if curl did.
+RUN curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /usr/local/bin \
+    && test -x /usr/local/bin/agy
+
 # Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
 # grep color aliases commented out. Enable them in /etc/skel so useradd copies
 # them into the sandbox user's home below. The prompt is recoloured pink/coral to
@@ -135,6 +140,16 @@ RUN printf '%s\n' \
     '}' \
     > /home/sandbox/.claude/settings.json
 
+# Run 'agy' without permission prompts, like 'cla': set in its settings so every way of
+# starting it gets this. /workspace is trusted up front, as for Claude Code below.
+RUN mkdir -p /home/sandbox/.gemini/antigravity-cli && printf '%s\n' \
+    '{' \
+    '  "toolPermission": "always-proceed",' \
+    '  "allowNonWorkspaceAccess": true,' \
+    '  "trustedWorkspaces": ["/workspace"]' \
+    '}' \
+    > /home/sandbox/.gemini/antigravity-cli/settings.json
+
 # Helix (hx) as the default editor, with its high-contrast theme.
 # true-color is forced because podman exec does not forward COLORTERM.
 RUN mkdir -p /home/sandbox/.config/helix && printf '%s\n' \
@@ -159,7 +174,7 @@ RUN printf '%s\n' \
 ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 ENV PATH=/home/sandbox/.local/bin:$PATH
 RUN mkdir -p /home/sandbox/.local/bin \
-    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.config /home/sandbox/.tmux.conf
+    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.config /home/sandbox/.gemini /home/sandbox/.tmux.conf
 
 # Default plugin: ponytail (https://github.com/DietrichGebert/ponytail), which
 # steers the agent toward the simplest solution that works. Installed as the

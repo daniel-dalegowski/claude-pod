@@ -19,6 +19,7 @@ parrock             # the current folder is mounted at /workspace
 cla                 # runs `claude --dangerously-skip-permissions`
 oc                  # or opencode with OpenRouter, also without prompts
 ocp                 # or opencode with Phala, for more private inference
+agy                 # or Google's Antigravity CLI, also without prompts
 parrock --down      # end the session after exiting the container
 ```
 
@@ -51,7 +52,7 @@ ln -s "$PWD/parrock" ~/.local/bin/parrock
 | `parrock --list` | List running parrock containers |
 | `parrock --prune` | Stop all parrock containers |
 | `parrock --rebuild` | Rebuild the image, reusing cached layers but fetching the current OpenRouter and Phala model lists |
-| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, plugins and Debian updates |
+| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, Antigravity CLI, plugins and Debian updates |
 | `parrock --version` / `--help` | Print the version or the help text |
 
 The container name is a hash of the project path, so `--down` and `--fix-dns` must run from the same directory, or with the same `--path`, that started the container.
@@ -75,6 +76,10 @@ The image builds automatically on first run. If you editi the `Containerfile` or
 - [ponytail](https://github.com/DietrichGebert/ponytail) plugin, which steers the agent toward the simplest working solution. Its cost band and cost ledger are off because they mean nothing on a flat-rate subscription; its status-line badge shows the active mode.
 - `ANTHROPIC_API_KEY` passed in from the host if it is set. Without it, OAuth login opens in the host browser.
 - A launch banner when you open a shell. `PARROCK_QUIET=1` hides it; `NO_COLOR` drops its color.
+
+**Antigravity CLI:**
+- `agy`, Google's coding agent. It runs without permission prompts, set in `~/.gemini/antigravity-cli/settings.json`.
+- Sign in with `agy login`, or `agy login --no-browser` to paste a code. The sign-in is not kept after `parrock --down`.
 
 **opencode:**
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.

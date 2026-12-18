@@ -59,7 +59,8 @@ OPTIONS:
   --prune               Force-stop and remove all parrock containers
   --rebuild             Rebuild the base sandbox image
   --no-cache            With --rebuild: ignore cached layers, so the latest
-                        Claude Code, opencode, plugins and Debian updates are fetched
+                        Claude Code, opencode, Antigravity CLI,
+                        plugins and Debian updates are fetched
   --fix-dns             Refresh /etc/resolv.conf inside this project's
                         container from the host's current one. Long-lived
                         containers keep a snapshot of resolv.conf taken at
@@ -537,10 +538,11 @@ if $HAS_TRAILING; then
         exit 1
     fi
     # -t only with a terminal: podman exec -t fails in scripts, cron and pipes.
-    exec_flags=(-i)
+    exec_flags=(-i -e COLORTERM)
     [[ -t 0 ]] && exec_flags+=(-t)
     podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
     show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
-    podman exec -it --workdir /workspace "$CONTAINER_NAME" bash
+    # -e COLORTERM: without it TUIs such as agy fall back to 256 colours.
+    podman exec -it -e COLORTERM --workdir /workspace "$CONTAINER_NAME" bash
 fi
