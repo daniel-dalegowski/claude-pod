@@ -1,16 +1,23 @@
 # parrock
 
 <p align="center">
-  <img src="assets/logo.svg" alt="parrock" width="451">
+  <img src="assets/logo.svg" alt="parrock" width="468">
+</p>
+
+<p align="center">
+  <a href="https://github.com/daniel-dalegowski/parrock/actions/workflows/debian-install.yml"><img src="https://github.com/daniel-dalegowski/parrock/actions/workflows/debian-install.yml/badge.svg?branch=master" alt="Debian install test status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-af87ff" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Linux-rootless%20Podman-5fd7ff" alt="Runs on Linux with rootless Podman">
 </p>
 
 *parrock*: the Old English word behind "paddock", a fenced field to run loose in.
 
-A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run coding agents (Claude Code, opencode, Antigravity CLI or Codex) without permission prompts. All other parts of the filesystem remain unreachable from within the pod.
+Run coding agents without permission prompts, and without giving them your whole computer. `parrock` opens a disposable [Podman](https://podman.io/) container for the current project, with Claude Code, opencode, Codex and Antigravity CLI already installed.
 
-- The project is mounted at `/workspace`, and nothing else from your home directory is visible.
-- Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `parrock --down` ends a container session.
-- Everything outside `/workspace` vanishes when the container is stopped such as installed packages, etc.
+- **Isolated by default.** The agent sees your project at `/workspace` and nothing else from your home directory: no SSH keys, no other projects. Everything outside `/workspace` vanishes when the container stops, apart from a shared package cache. This guards against accidents, not malicious code; see [Security limits](#security-limits).
+- **Convenient.** One command starts a container or attaches to the running one, from any number of terminals. It keeps running when you close a shell, until `parrock --down`. Logins open in your host browser, and dev servers are reachable at the usual `localhost` port.
+- **More private inference when you want it.** `ocp` runs opencode on models served through Phala. It verifies Phala's secure-hardware gateway before sending any prompts, and requests zero data retention on every model call. See [Private inference with Phala](#private-inference-with-phala).
+- **A model browser inside opencode.** Type `/models-browser` to compare models by price, context size and more, then pick one without leaving your session. See [Model browser](#model-browser).
 
 ## Quick start
 
@@ -75,6 +82,35 @@ Example: `parrock -- cla -p "fix the bug"`
 
 The image builds automatically on first run. If you edit the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding parrock so it uses your edited files.
 
+## Private inference with Phala
+
+`oc` and `ocp` are both opencode: `oc` uses OpenRouter, and `ocp` uses Phala, for work you would rather keep more private. Export `PHALA_AI_API_KEY` on the host before the container starts, then run `ocp`.
+
+- **Verified connection:** `ocp` runs opencode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy accepts any genuine gateway build rather than a list of reviewed ones.
+- **Signed receipts:** The proxy also checks the signed receipt of each response, but only after delivery, so a bad one is a warning, not a block. A live count beside the prompt turns red and a message pops up if there is a problem, and `ocp` prints a summary when you exit.
+- **Zero data retention:** `ocp` requests zero data retention on every model call and turns session sharing off. A model with no zero-retention route refuses requests.
+
+<p align="center">
+  <img src="assets/ocp-receipts-verified.png" alt="An ocp session using GLM-5.3 through Phala, with a green check and the text receipts: 3 verified beside the prompt" width="691">
+  <br>
+  <em>The receipt count beside the prompt, after three verified responses.</em>
+</p>
+
+What this does not cover:
+
+- Phala routes some models to other hosts, such as Chutes, NEAR AI and Tinfoil. Retention is provider policy, not something the TEE proves. Commands and web fetches the agent runs use the normal internet.
+- These checks guard the path to Phala, not the container itself: anything running inside it, such as an agent, can change `ocp` or opencode, and it can already read the project.
+
+## Model browser
+
+Inside `oc` or `ocp`, `/models-browser` opens a full-screen list of the models your provider offers, with list prices, context size and details. Enter opens opencode's model picker with your choice highlighted; Enter again selects it.
+
+From the shell, `models` opens the same browser for both providers. For Phala models it also shows the hosts serving each one. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
+
+<p align="center">
+  <img src="assets/parrock-models-browser.png" alt="The model browser on its OpenRouter tab, searching for deep: a sortable table of prices, context size and date added, above a details panel for the selected model" width="700">
+</p>
+
 ## Included by default in the container
 
 **Base image:** Debian trixie.
@@ -101,12 +137,8 @@ The image builds automatically on first run. If you edit the `Containerfile` or 
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
 - Both offer only the tool-capable text models their provider listed when the image was built, so no image, audio or video generators; `parrock --rebuild` refreshes the lists.
 - Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.
-- `models` browses what each offers, with list prices, context size and details, plus the hosts serving each Phala model. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
-- Inside `oc` or `ocp`, `/models-browser` opens the same browser. Enter there opens opencode's model picker with your choice highlighted; Enter again selects it.
-- Neither shows a cost estimate, because it is not what you were billed; check the provider's dashboard.
+- `oc` and `ocp` show no cost estimate, because it would not be what you were billed; check the provider's dashboard.
 - Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.
-- `ocp` requests zero data retention on every model call and turns session sharing off. A model with no zero-retention route refuses requests. Phala routes some models to other hosts, such as Chutes, NEAR AI and Tinfoil. Retention is provider policy, not something the TEE proves. Commands and web fetches the agent runs use the normal internet.
-- `ocp` runs opencode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy also checks the signed receipt of each response, but only after delivery, so a bad one is a warning, not a block. A live count beside the prompt turns red and a message pops up if there is a problem, and `ocp` prints a summary when you exit. It accepts any genuine gateway build rather than a list of reviewed ones. These checks guard the path to Phala, not the container itself: anything running inside it, such as an agent, can change `ocp` or opencode, and it can already read the project.
 
 **Installing packages:**
 - `sudo` without a password, limited to `apt-get`, `apt`, `dpkg` and `update-ca-certificates`

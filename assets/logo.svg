@@ -1,11 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 451 162" width="451" height="162" role="img" aria-label="parrock">
-  <rect width="451" height="162" rx="10" fill="#16161e"/>
-  <g font-family="ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="16" font-weight="bold">
-    <text x="388.8" y="38" fill="#ff87af" textLength="19.2" xml:space="preserve">__</text>
-    <text x="62.4" y="57" fill="#d787d7" textLength="364.8" xml:space="preserve">____  ____ _______________  _____/ /__</text>
-    <text x="52.8" y="76" fill="#af87ff" textLength="374.4" xml:space="preserve">/ __ \/ __ `/ ___/ ___/ __ \/ ___/ //_/</text>
-    <text x="43.2" y="95" fill="#87afff" textLength="355.2" xml:space="preserve">/ /_/ / /_/ / /  / /  / /_/ / /__/ ,&lt;</text>
-    <text x="33.6" y="114" fill="#5fd7ff" textLength="374.4" xml:space="preserve">/ .___/\__,_/_/  /_/   \____/\___/_/|_|</text>
-    <text x="24.0" y="133" fill="#00d7d7" textLength="28.8" xml:space="preserve">/_/</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 166" width="468" height="166" role="img" aria-label="parrock">
+  <style>
+    @keyframes cycle { 0% { stroke: #ff87af } 10% { stroke: #d787d7 } 20% { stroke: #af87ff } 30% { stroke: #87afff } 40% { stroke: #5fd7ff } 50% { stroke: #00d7d7 } 60% { stroke: #5fd7ff } 70% { stroke: #87afff } 80% { stroke: #af87ff } 90% { stroke: #d787d7 } 100% { stroke: #ff87af } }
+    @media (prefers-reduced-motion: no-preference) { path { animation: cycle 20s linear infinite } }
+  </style>
+  <rect width="468" height="166" rx="10" fill="#16161e"/>
+  <g fill="none" stroke-width="2">
+    <path stroke="#ff87af" style="animation-delay:-0s" d="M406 42L413 42M416 42L423 42"/>
+    <path stroke="#d787d7" style="animation-delay:-2s" d="M66 62L73 62M76 62L83 62M86 62L93 62M96 62L103 62M126 62L133 62M136 62L143 62M146 62L153 62M156 62L163 62M176 62L183 62M186 62L193 62M196 62L203 62M206 62L213 62M216 62L223 62M226 62L233 62M236 62L243 62M246 62L253 62M256 62L263 62M266 62L273 62M276 62L283 62M286 62L293 62M296 62L303 62M306 62L313 62M316 62L323 62M346 62L353 62M356 62L363 62M366 62L373 62M376 62L383 62M386 62L393 62M402.8 44L395.2 61.2M422.8 44L415.2 61.2M426 62L433 62M436 62L443 62"/>
+    <path stroke="#af87ff" style="animation-delay:-4s" d="M62.8 64L55.2 81.2M76 82L83 82M86 82L93 82M105.2 64L112.8 81.2M122.8 64L115.2 81.2M136 82L143 82M146 82L153 82M167.2 64.4L170 68M182.8 64L175.2 81.2M196 82L203 82M206 82L213 82M216 82L223 82M232.8 64L225.2 81.2M246 82L253 82M256 82L263 82M266 82L273 82M282.8 64L275.2 81.2M296 82L303 82M306 82L313 82M325.2 64L332.8 81.2M342.8 64L335.2 81.2M356 82L363 82M366 82L373 82M376 82L383 82M392.8 64L385.2 81.2M412.8 64L405.2 81.2M422.8 64L415.2 81.2M426 82L433 82M442.8 64L435.2 81.2"/>
+    <path stroke="#87afff" style="animation-delay:-6s" d="M52.8 84L45.2 101.2M72.8 84L65.2 101.2M76 102L83 102M92.8 84L85.2 101.2M112.8 84L105.2 101.2M132.8 84L125.2 101.2M136 102L143 102M152.8 84L145.2 101.2M172.8 84L165.2 101.2M192.8 84L185.2 101.2M222.8 84L215.2 101.2M242.8 84L235.2 101.2M272.8 84L265.2 101.2M292.8 84L285.2 101.2M296 102L303 102M312.8 84L305.2 101.2M332.8 84L325.2 101.2M352.8 84L345.2 101.2M356 102L363 102M366 102L373 102M382.8 84L375.2 101.2M399.8 96.8L397.8 102.4M412.6 88.8L405.6 93.6M405.6 93.6L412.6 98.4"/>
+    <path stroke="#5fd7ff" style="animation-delay:-8s" d="M42.8 104L35.2 121.2M57.9 118.8L60.1 118.8M66 122L73 122M76 122L83 122M86 122L93 122M102.8 104L95.2 121.2M105.2 104L112.8 121.2M116 122L123 122M126 122L133 122M139.8 116.8L137.8 122.4M146 122L153 122M162.8 104L155.2 121.2M166 122L173 122M182.8 104L175.2 121.2M212.8 104L205.2 121.2M216 122L223 122M232.8 104L225.2 121.2M265.2 104L272.8 121.2M276 122L283 122M286 122L293 122M296 122L303 122M306 122L313 122M322.8 104L315.2 121.2M325.2 104L332.8 121.2M336 122L343 122M346 122L353 122M356 122L363 122M372.8 104L365.2 121.2M376 122L383 122M392.8 104L385.2 121.2M399 103.2L399 122.8M406 122L413 122M419 103.2L419 122.8"/>
+    <path stroke="#00d7d7" style="animation-delay:-10s" d="M32.8 124L25.2 141.2M36 142L43 142M52.8 124L45.2 141.2"/>
   </g>
 </svg>
