@@ -91,7 +91,7 @@ The image builds automatically on first run. If you editi the `Containerfile` or
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
 - Both offer only the tool-capable text models their provider listed when the image was built, so no image, audio or video generators; `parrock --rebuild` refreshes the lists.
 - Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.
-- `models` browses what each offers, with list prices, context size and details. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
+- `models` browses what each offers, with list prices, context size and details, plus the hosts serving each Phala model. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
 - Inside `oc` or `ocp`, `/models-browser` opens the same browser. Enter there opens opencode's model picker with your choice highlighted; Enter again selects it.
 - Neither shows a cost estimate, because it is not what you were billed; check the provider's dashboard.
 - Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.

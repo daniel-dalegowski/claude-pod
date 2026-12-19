@@ -18,7 +18,7 @@ to reverse. Enter prints the model id, so this works:
   --phala     start on Phala instead of OpenRouter
   --only      show one provider, without tabs: openrouter or phala
   --list      print a plain table instead of opening the browser
-  --sort      in, out, cache, context, new or name (default)
+  --sort      in, out, cache, context, new, hosts or name (default)
   --reverse   reverse the order
 
 Prices are list prices in US dollars per million tokens. What you are billed can
@@ -45,6 +45,7 @@ const { values: opt, positionals } = parseArgs({
 })
 
 const providers = { openrouter: 'OpenRouter (oc)', phala: 'Phala (ocp)' }
+const pages = { openrouter: 'https://openrouter.ai', phala: 'https://phala.com/models' }
 
 // The logo's gradient, pink to teal, plus the terminal's own green and yellow.
 let colored = !process.env.NO_COLOR
@@ -90,6 +91,11 @@ const date = seconds => new Date(seconds * 1000).toISOString().slice(0, 10)
 // Unknown and router-chosen prices are null, and sort last in either direction.
 const amount = value => (value === undefined || value === null || Number(value) < 0 ? null : Number(value))
 
+// Phala first, then alphabetical, with the one very long name cut short.
+const hosts = m => [...m.providers]
+  .map(name => (name === '0g-private-computer' ? '0g' : name))
+  .sort((a, b) => (b === 'phala') - (a === 'phala') || a.localeCompare(b))
+
 // In screen order. 'first' is the direction of the first press: 1 ascending, -1 descending.
 const columns = [
   { sort: 'in', key: 'alt-i', title: 'IN$', width: 6, color: PINK, first: 1,
@@ -102,11 +108,16 @@ const columns = [
     value: m => m.context_length, text: m => size(m.context_length) },
   { sort: 'new', key: 'alt-n', title: 'ADDED', width: 10, color: SKY, first: -1,
     value: m => m.created, text: m => date(m.created) },
+  // Only Phala says who serves each model. Its own name goes first, the rest are counted.
+  { sort: 'hosts', key: 'alt-t', title: 'HOSTS', width: 11, color: ORCHID, first: 1, only: 'phala',
+    value: m => (m.providers?.length ? hosts(m).join() : null),
+    text: m => (m.providers?.length ? hosts(m)[0] + (m.providers.length > 1 ? ` +${m.providers.length - 1}` : '') : '-') },
   { sort: 'name', key: 'alt-m', title: 'MODEL', width: 0, color: TEAL, first: 1,
     value: m => m.id },
 ]
 
 const column = name => columns.find(c => c.sort === name)
+const shownColumns = provider => columns.filter(c => !c.only || c.only === provider)
 
 function ordered(models, { sort, reverse }) {
   const { value, first } = column(sort)
@@ -133,11 +144,11 @@ function label(m) {
 
 // The full id comes last, after a tab, so fzf can hand it back.
 const lines = (models, state) => ordered(models.filter(m => m.provider === state.provider), state)
-  .map(m => [...columns.slice(0, -1).map(c => cell(c, m)), label(m)].join('  ') + `\t${m.ref}`)
+  .map(m => [...shownColumns(state.provider).slice(0, -1).map(c => cell(c, m)), label(m)].join('  ') + `\t${m.ref}`)
 
 // Column titles, with an arrow on the sorted one.
-function titles({ sort, reverse }) {
-  return columns.map(c => {
+function titles({ provider, sort, reverse }) {
+  return shownColumns(provider).map(c => {
     const arrow = c.sort !== sort ? '' : (reverse ? -c.first : c.first) === 1 ? '▲' : '▼'
     const text = c.width ? (c.title + arrow).padStart(c.width) : c.title + arrow
     return paint(c.sort === sort ? `${BOLD};4;${c.color}` : `${BOLD};${c.color}`, text)
@@ -149,7 +160,7 @@ const tabLabel = name => ` ${providers[name]} `
 function head(state) {
   const tabs = Object.keys(providers).filter(name => !state.only || name === state.only)
     .map(name => paint(name === state.provider ? `${BOLD};7;${PINK}` : DIM, tabLabel(name))).join(' ')
-  const keys = columns.map(c => `${c.key.slice(4)} ${c.sort}`).join(' · ')
+  const keys = shownColumns(state.provider).map(c => `${c.key.slice(4)} ${c.sort}`).join(' · ')
   return [state.only ? tabs : `${tabs}  ${paint(DIM, 'tab: switch')}`, paint(DIM, `sort: alt + ${keys}`), titles(state)].join('\n')
 }
 
@@ -168,7 +179,7 @@ function clicked(state, line, at) {
   }
   if (line === 3) {
     let start = 0
-    for (const c of columns) {
+    for (const c of shownColumns(state.provider)) {
       const end = start + (c.width || Infinity)
       // The two spaces before a title count as part of it.
       if (at <= end) return sorted(state, c.sort)
@@ -176,6 +187,22 @@ function clicked(state, line, at) {
     }
   }
   return state
+}
+
+// fzf 0.60 only wraps by character, marking each break, so the preview is wrapped here between words.
+// Color codes take no room on screen. A single word longer than the pane is still left to fzf.
+function wrap(text, width) {
+  const visible = part => part.replace(/\x1b\[[0-9;]*m/g, '').length
+  return text.split('\n').map(line => {
+    let out = ''
+    let used = 0
+    for (const [i, word] of line.split(' ').entries()) {
+      const fits = used + 1 + visible(word) <= width
+      out += i === 0 ? word : (fits ? ' ' : '\n') + word
+      used = i && fits ? used + 1 + visible(word) : visible(word)
+    }
+    return out
+  }).join('\n')
 }
 
 function details(m) {
@@ -188,6 +215,8 @@ function details(m) {
   return [
     paint(`${BOLD};${PINK}`, m.name) + (m.fresh ? paint(YELLOW, '  (* parrock --rebuild to use)') : ''),
     paint(DIM, m.ref),
+    // The model's web page. OpenRouter's API shortens descriptions, so the rest is there.
+    paint(`4;${SKY}`, `${pages[m.provider]}/${m.id}`),
     '',
     field('$/M tokens', [
       price('in', m.pricing.prompt, PINK),
@@ -197,6 +226,7 @@ function details(m) {
     ].join(', ')),
     field('Context', `${paint(BLUE, size(m.context_length))}, max output ` +
       paint(BLUE, size(m.max_output_length ?? m.top_provider?.max_completion_tokens))),
+    field('Hosts', m.providers?.length && paint(ORCHID, hosts(m).join(', '))),
     field('Input', inputs.join(', ')),
     field('Reasoning', m.reasoning ? (m.reasoning.supported_efforts?.join(', ') ?? 'yes') : 'no'),
     field('Added', paint(SKY, date(m.created))),
@@ -233,7 +263,7 @@ async function main() {
     if (opt.head) return console.log(head(state))
     if (opt.rows) return console.log(lines(read('models.json'), state).join('\n'))
     const shown = read('models.json').find(m => m.ref === opt.show)
-    return console.log(shown ? details(shown) : '')
+    return console.log(shown ? wrap(details(shown), Number(process.env.FZF_PREVIEW_COLUMNS) || 80) : '')
   }
 
   const models = await fetchModels()
