@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/daniel-dalegowski/parrock/actions/workflows/debian-install.yml"><img src="https://github.com/daniel-dalegowski/parrock/actions/workflows/debian-install.yml/badge.svg?branch=master" alt="Debian install test status"></a>
+  <a href="https://github.com/daniel-dalegowski/parrock/tags"><img src="https://img.shields.io/github/v/tag/daniel-dalegowski/parrock?color=ff87af" alt="Latest version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-af87ff" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Linux-rootless%20Podman-5fd7ff" alt="Runs on Linux with rootless Podman">
 </p>
