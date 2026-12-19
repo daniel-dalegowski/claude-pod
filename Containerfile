@@ -256,13 +256,16 @@ RUN mkdir -p /usr/local/share/parrock \
     && printf '%s\n' \
     '#!/bin/bash' \
     'export OPENCODE_CONFIG_CONTENT="$(</usr/local/share/parrock/oc.json)"' \
+    'export OPENCODE_TUI_CONFIG=/usr/local/share/parrock/oc-tui.json' \
     'exec opencode "$@"' \
     > /usr/local/bin/oc \
     && chmod +x /usr/local/bin/oc
 COPY container-ocp.mjs /usr/local/bin/ocp
 COPY container-ocp-receipts.tsx /usr/local/share/parrock/ocp-receipts.tsx
+COPY container-models-tui.ts /usr/local/share/parrock/models-tui.ts
 RUN chmod +x /usr/local/bin/ocp \
-    && echo '{ "plugin": ["./ocp-receipts.tsx"] }' > /usr/local/share/parrock/ocp-tui.json
+    && echo '{ "plugin": ["./ocp-receipts.tsx", "./models-tui.ts"] }' > /usr/local/share/parrock/ocp-tui.json \
+    && echo '{ "plugin": ["./models-tui.ts"] }' > /usr/local/share/parrock/oc-tui.json
 
 # Preinstall the plugin package opencode otherwise installs itself on first launch. Its
 # built-in installer hogs the process for minutes, and the first prompt hangs until it ends.

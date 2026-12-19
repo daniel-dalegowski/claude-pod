@@ -19,6 +19,7 @@ stdenv.mkDerivation {
     install -Dm644 container-models.mjs "$datadir/container-models.mjs"
     install -Dm644 container-usable.mjs "$datadir/container-usable.mjs"
     install -Dm644 container-browse.mjs "$datadir/container-browse.mjs"
+    install -Dm644 container-models-tui.ts "$datadir/container-models-tui.ts"
     install -Dm644 container-ocp.mjs   "$datadir/container-ocp.mjs"
     install -Dm644 container-ocp-receipts.tsx "$datadir/container-ocp-receipts.tsx"
     install -Dm644 container-claude.md "$datadir/container-claude.md"

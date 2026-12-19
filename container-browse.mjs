@@ -16,6 +16,7 @@ to reverse. Enter prints the model id, so this works:
   oc -m "$(models)"            ocp -m "$(models --phala)"
 
   --phala     start on Phala instead of OpenRouter
+  --only      show one provider, without tabs: openrouter or phala
   --list      print a plain table instead of opening the browser
   --sort      in, out, cache, context, new or name (default)
   --reverse   reverse the order
@@ -29,6 +30,7 @@ const { values: opt, positionals } = parseArgs({
   options: {
     help: { type: 'boolean', short: 'h' },
     phala: { type: 'boolean' },
+    only: { type: 'string' },
     list: { type: 'boolean' },
     sort: { type: 'string', default: 'name' },
     reverse: { type: 'boolean' },
@@ -145,18 +147,18 @@ function titles({ sort, reverse }) {
 const tabLabel = name => ` ${providers[name]} `
 
 function head(state) {
-  const tabs = Object.keys(providers)
+  const tabs = Object.keys(providers).filter(name => !state.only || name === state.only)
     .map(name => paint(name === state.provider ? `${BOLD};7;${PINK}` : DIM, tabLabel(name))).join(' ')
   const keys = columns.map(c => `${c.key.slice(4)} ${c.sort}`).join(' · ')
-  return [`${tabs}  ${paint(DIM, 'tab: switch')}`, paint(DIM, `sort: alt + ${keys}`), titles(state)].join('\n')
+  return [state.only ? tabs : `${tabs}  ${paint(DIM, 'tab: switch')}`, paint(DIM, `sort: alt + ${keys}`), titles(state)].join('\n')
 }
 
 const sorted = (state, sort) => ({ ...state, sort, reverse: state.sort === sort && !state.reverse })
-const switched = state => ({ ...state, provider: state.provider === 'phala' ? 'openrouter' : 'phala' })
+const switched = state => (state.only ? state : { ...state, provider: state.provider === 'phala' ? 'openrouter' : 'phala' })
 
 // A click on a tab (first header line) or on a column title (third).
 function clicked(state, line, at) {
-  if (line === 1) {
+  if (line === 1 && !state.only) {
     let start = 0
     for (const name of Object.keys(providers)) {
       const end = start + tabLabel(name).length
@@ -213,7 +215,10 @@ async function main() {
   if (opt.help) return console.log(HELP)
   if (!column(opt.sort)) throw new Error(`--sort must be one of: ${columns.map(c => c.sort).join(', ')}`)
   const search = positionals.join(' ')
-  let state = { provider: opt.phala ? 'phala' : 'openrouter', sort: opt.sort, reverse: Boolean(opt.reverse) }
+  if (opt.only && !Object.hasOwn(providers, opt.only))
+    throw new Error(`--only must be one of: ${Object.keys(providers).join(', ')}`)
+  const provider = opt.only ?? (opt.phala ? 'phala' : 'openrouter')
+  let state = { provider, only: opt.only, sort: opt.sort, reverse: Boolean(opt.reverse) }
 
   // Inside the browser, fzf calls back into this script, which keeps the list and the view in 'dir'.
   const dir = process.env.PARROCK_MODELS_DIR
