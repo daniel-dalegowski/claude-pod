@@ -1,4 +1,5 @@
-# Follows the README's Debian/Ubuntu install steps on a fresh runner and smoke-tests the result.
+# Builds the .deb, installs it on a fresh runner like the README says and smoke-tests the result.
+# A pushed version tag (v1.2.3) then becomes a GitHub release with the .deb attached.
 # shortcut: GitHub has no Debian runners, so this uses Ubuntu (same apt/podman path); switch if one appears.
 name: Debian install
 
@@ -16,16 +17,14 @@ jobs:
       - name: Test the start lock (fake podman)
         run: ./tests/start-race.sh
 
-      - name: Install podman (README step)
-        run: sudo apt-get update && sudo apt-get install -y podman xdg-dbus-proxy
-
-      - name: Symlink parrock onto PATH (README step)
+      - name: Build and install the .deb (README step)
         run: |
-          mkdir -p ~/.local/bin
-          ln -s "$PWD/parrock" ~/.local/bin/parrock
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ./deb/build.sh
+          sudo apt-get update && sudo apt-get install -y ./parrock.deb
+          bash -c '. /usr/share/bash-completion/bash_completion; _completion_loader parrock; complete -p parrock'
+          test -f /usr/share/zsh/vendor-completions/_parrock
 
-      # Run from outside the checkout so the script must resolve its files through the symlink.
+      # Run from outside the checkout so the script must use its installed files.
       - name: Build image
         working-directory: /tmp
         run: |
@@ -59,6 +58,8 @@ jobs:
             ! PATH=/tmp/bad:\$PATH ocp models || exit 1
           '" /dev/null
           parrock --list | grep -q /tmp/project
+          # A freshly built image must not be reported as out of date.
+          [[ "$(parrock -- true 2>&1)" != *"parrock --rebuild"* ]]
           # Only the command's own output may reach stdout, when attaching and when starting.
           test "$(parrock -- echo hi | od -An -c | tr -d ' ')" = 'hi\n'
           parrock --down
@@ -70,3 +71,19 @@ jobs:
             if parrock --path "$dir" -- true; then exit 1; fi
           done
           test -z "$(podman ps -aq)"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: install
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          ./deb/build.sh
+          gh release create "$GITHUB_REF_NAME" parrock.deb --generate-notes

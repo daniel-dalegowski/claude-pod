@@ -48,13 +48,22 @@ imports = [ /path/to/parrock/nix/module.nix ];
 programs.parrock.enable = true;
 ```
 
-**Debian/Ubuntu and other distros:** `sudo apt install podman xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script should find its `Containerfile` and the other files it needs through the symlink.
+**Debian/Ubuntu:** install the `.deb` from the [latest release](https://github.com/daniel-dalegowski/parrock/releases/latest). It brings in the packages parrock needs, and tab completion for bash and zsh.
+
+```sh
+curl -LO https://github.com/daniel-dalegowski/parrock/releases/latest/download/parrock.deb
+sudo apt install ./parrock.deb
+```
+
+To update, run the same two commands, then `parrock --rebuild`. If you used to symlink `parrock` from a checkout, remove that symlink, and any for tab completion, or they will be used instead. To build the package yourself, run `./deb/build.sh` in a checkout.
+
+**Other distros:** install `podman` and `xdg-dbus-proxy`, then symlink the script onto your `$PATH` from a checkout of this repo. The script should find its `Containerfile` and the other files it needs through the symlink.
 
 ```sh
 ln -s "$PWD/parrock" ~/.local/bin/parrock
 ```
 
-**Tab completion** for bash and zsh: options can be typed without dashes, so `parrock d<Tab>` gives `parrock --down`. Home-manager installs it with the package, if home-manager manages your shell. Otherwise, from the checkout:
+**Tab completion** for bash and zsh: options can be typed without dashes, so `parrock d<Tab>` gives `parrock --down`. The `.deb` includes it, and so does the home-manager package if home-manager manages your shell. Otherwise, from the checkout:
 
 ```sh
 # bash (needs the bash-completion package)
@@ -85,7 +94,7 @@ Example: `parrock -- cla -p "fix the bug"`
 
 ### Rebuilding
 
-The image builds automatically on first run. If you edit the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding parrock so it uses your edited files.
+The image builds automatically on first run. If you edit the `Containerfile` or want to pick up a new Claude Code or Ponytail release, run `--rebuild` (add `--no-cache` for the latest of everything). After an update, parrock warns at launch until you rebuild. Running containers keep the old image until they are stopped and rebuilt. With home-manager, run `home-manager switch` or otherwise rebuild the system before rebuilding parrock so it uses your edited files.
 
 ## Private inference with Phala
 

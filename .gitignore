@@ -1,6 +1,9 @@
 # Claude Code local settings and memory
 .claude/
 
+# deb/build.sh output
+parrock.deb
+
 # Nix build output symlinks
 result
 result-*

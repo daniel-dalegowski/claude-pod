@@ -118,6 +118,14 @@ require_image() {
     if ! podman image exists "$IMAGE_NAME" 2>/dev/null; then
         echo "Image '${IMAGE_NAME}' not found. Building it now..." >&2
         rebuild_image >&2
+        return
+    fi
+    # Upgrading parrock leaves the image as it was. Images from before 0.6.0 have no label.
+    local built current
+    built="$(podman image inspect --format '{{index .Labels "parrock.version"}}' "$IMAGE_NAME" 2>/dev/null || true)"
+    current="$(cmd_version 2>/dev/null || true)"
+    if [[ "$built" != "$current" ]]; then
+        warn "the image was built by parrock ${built:-(older version)}, not ${current:-this version}. Run 'parrock --rebuild' to update it."
     fi
 }
 
@@ -252,6 +260,7 @@ rebuild_image() {
         --build-arg "USER_UID=$(id -u)" \
         --build-arg "USER_GID=$(id -g)" \
         --build-arg "REBUILD_ID=$(date +%s)" \
+        --label "parrock.version=$(cmd_version 2>/dev/null || true)" \
         -t "$IMAGE_NAME" \
         -f "$containerfile" \
         "$SCRIPT_DIR"

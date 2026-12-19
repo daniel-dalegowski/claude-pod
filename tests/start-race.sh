@@ -12,6 +12,7 @@ cat > "$T/bin/podman" <<'EOF'
 # $T/state holds the container's state; no file means no container.
 state="$(cat "$T/state" 2>/dev/null)"
 case "$1 ${2:-}" in
+    "image inspect") cat "$T/image-version" ;;
     "inspect --format")
         sleep 0.3  # widen the gap between the check and the start
         [[ -n "$state" ]] || exit 1
@@ -34,6 +35,7 @@ s = socket.socket(socket.AF_UNIX); s.bind("bus"); time.sleep(60)' "$2" "fake-dae
 EOF
 chmod +x "$T/bin/"*
 
+cp "$(dirname "$parrock")/VERSION" "$T/image-version"
 export T HOME="$T/home" XDG_RUNTIME_DIR="$T/run" PATH="$T/bin:$PATH" DBUS_SESSION_BUS_ADDRESS=unix:path=/fake
 unset DISPLAY WAYLAND_DISPLAY
 fail() { echo "FAIL: $1" >&2; exit 1; }
@@ -56,6 +58,14 @@ proxy_alive || fail "the paused container lost its proxy"
 
 echo exited > "$T/state"
 start -- true || fail "a stopped leftover blocked the start"
+
+warned() { [[ "$(start -- true 2>&1)" == *"parrock --rebuild"* ]]; }
+if warned; then fail "warned about an image of this version"; fi
+echo 0.0.1 > "$T/image-version"
+warned || fail "no warning about an image of another version"
+echo > "$T/image-version"
+warned || fail "no warning about an image without a version"
+
 start --down
 [[ ! -e "$T/state" ]] || fail "--down left the container"
 lock_free || fail "the lock is held after --down"
