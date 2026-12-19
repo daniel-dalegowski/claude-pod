@@ -46,7 +46,8 @@ Every container gets:
   - ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY (for oc)
     and PHALA_AI_API_KEY (for ocp) forwarded if set on the host when the container starts
 
-Set PARROCK_QUIET=1 to hide the launch banner (NO_COLOR drops its colour).
+An interactive shell starts on a cleared screen with a banner listing the main
+commands. Set PARROCK_QUIET=1 to turn both off (NO_COLOR drops the colour).
 
 OPTIONS:
   --path DIR            Use DIR as the project root  (default: current directory)
@@ -104,6 +105,13 @@ cmd_version() {
         echo "unknown (VERSION file not found at ${version_file})" >&2
         exit 1
     fi
+}
+
+# Print a warning and keep it, to show again below the banner.
+WARNINGS=()
+warn() {
+    WARNINGS+=("Warning: $1")
+    echo "Warning: $1" >&2
 }
 
 require_image() {
@@ -178,11 +186,35 @@ EOF
     [[ "$(podman inspect --format '{{index .Config.Labels "parrock.docker"}}' "$container_name" 2>/dev/null)" == true ]] && docker=on
     [[ -f "${SCRIPT_DIR}/VERSION" ]] && version="$(<"${SCRIPT_DIR}/VERSION")"
     if $plain; then
-        printf ' v%s  |  %s  |  docker: %s\n\n' "$version" "$project_dir" "$docker" >&2
+        printf ' v%s  |  %s  |  docker: %s\n' "$version" "$project_dir" "$docker" >&2
     else
-        printf ' \e[1;38;5;211mv%s\e[0;2m  |  \e[0;38;5;210m%s\e[0;2m  |  \e[0;38;5;209mdocker: \e[1;38;5;173m%s\e[0m\n\n' \
+        printf ' \e[1;38;5;211mv%s\e[0;2m  |  \e[0;38;5;210m%s\e[0;2m  |  \e[0;38;5;209mdocker: \e[1;38;5;173m%s\e[0m\n' \
             "$version" "$project_dir" "$docker" >&2
     fi
+    local id
+    id="$(podman inspect --format '{{.Id}}' "$container_name" 2>/dev/null || true)"
+    [[ -z "$id" ]] || printf ' podman container id: %s\n' "${id:0:12}" >&2
+    echo >&2
+    show_commands "$plain"
+}
+
+# What can be typed in the container, listed under the banner.
+show_commands() {
+    local bold='' pink='' grey='' off='' cmd text
+    "$1" || { bold=$'\e[1m' pink=$'\e[1;38;5;211m' grey=$'\e[38;5;242m' off=$'\e[0m'; }
+    printf ' %sWelcome! Your project is in /workspace.%s\n\n' "$bold" "$off" >&2
+    while IFS='|' read -r cmd text; do
+        printf '   %s%-8s%s %s\n' "$pink" "$cmd" "$off" "$text" >&2
+    done <<'EOF'
+cla|Claude Code
+codex|OpenAI Codex
+agy|Google Antigravity
+oc|opencode via OpenRouter
+ocp|opencode via Phala, for more private inference
+models|model prices and details; /models-browser inside oc and ocp
+EOF
+    printf '\n %sThese agents dangerously skip permission prompts: they can run commands\n and change or delete your project files without asking.\n\n To stop the container: exit, then run parrock --down.%s\n\n' \
+        "$grey" "$off" >&2
 }
 
 # ---------------------------------------------------------------------------
@@ -333,14 +365,14 @@ start_container() {
     local bus_addr="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${xdg_rt}/bus}"
     if [[ -S "${xdg_rt}/bus" || -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
         if ! command -v xdg-dbus-proxy &>/dev/null; then
-            echo "Warning: xdg-dbus-proxy not installed; xdg-open will print URLs instead of opening the host browser." >&2
+            warn "xdg-dbus-proxy not installed; xdg-open will print URLs instead of opening the host browser."
         elif start_dbus_proxy "$container_name" "$bus_addr"; then
             args+=(
                 -v "$(proxy_dir_for "$container_name"):/run/parrock-dbus"
                 -e "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/parrock-dbus/bus"
             )
         else
-            echo "Warning: xdg-dbus-proxy did not start; xdg-open will print URLs instead of opening the host browser." >&2
+            warn "xdg-dbus-proxy did not start; xdg-open will print URLs instead of opening the host browser."
         fi
     fi
 
@@ -378,7 +410,7 @@ start_container() {
             --label "parrock.docker=true"
         )
     else
-        echo "Warning: --docker given, but no Podman or Docker socket found (try: systemctl --user start podman.socket)." >&2
+        warn "--docker given, but no Podman or Docker socket found (try: systemctl --user start podman.socket)."
     fi
 
     # GPU passthrough for hardware-accelerated display and compute.
@@ -515,7 +547,7 @@ if ! is_running "$CONTAINER_NAME"; then
 else
     echo "Attaching to existing container for ${PROJECT_DIR} ..."
     if $DO_DOCKER && [[ "$(podman inspect --format '{{index .Config.Labels "parrock.docker"}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]]; then
-        echo "Warning: --docker ignored; this container was started without it. Run 'parrock --down' and start again with --docker." >&2
+        warn "--docker ignored; this container was started without it. Run 'parrock --down' and start again with --docker."
     fi
 fi
 
@@ -526,8 +558,11 @@ fi
 # A TUI killed mid-session (e.g. by 'parrock --down' from another terminal) never
 # turns off the modes it set, leaving mouse moves typed into the shell as text.
 # Reset mouse reporting, focus events, bracketed paste, alt screen and cursor on exit.
+# Leaving the alt screen (1049l) also restores the saved cursor, which puts the host prompt
+# at the top of the screen if nothing saved one. So save it (\e7) just before: on the normal
+# screen that changes nothing, and each screen keeps its own save.
 restore_terminal() {
-    [[ -t 1 ]] && printf '\e[?1000l\e[?1002l\e[?1003l\e[?1005l\e[?1006l\e[?1015l\e[?1004l\e[?2004l\e[?1049l\e[?25h'
+    [[ -t 1 ]] && printf '\e[?1000l\e[?1002l\e[?1003l\e[?1005l\e[?1006l\e[?1015l\e[?1004l\e[?2004l\e7\e[?1049l\e[?25h'
     return 0
 }
 trap restore_terminal EXIT
@@ -542,7 +577,14 @@ if $HAS_TRAILING; then
     [[ -t 0 ]] && exec_flags+=(-t)
     podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
-    show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
+    # Clear the screen for the banner. PARROCK_QUIET=1 leaves it alone.
+    if [[ -t 2 && -z "${PARROCK_QUIET:-}" && "${TERM:-dumb}" != dumb ]]; then
+        printf '\e[H\e[2J' >&2
+        show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
+        if ((${#WARNINGS[@]})); then printf '%s\n' "${WARNINGS[@]}" >&2; fi
+    else
+        show_banner "$CONTAINER_NAME" "$PROJECT_DIR"
+    fi
     # -e COLORTERM: without it TUIs such as agy fall back to 256 colours.
     podman exec -it -e COLORTERM --workdir /workspace "$CONTAINER_NAME" bash
 fi
