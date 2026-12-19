@@ -1,10 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 166" width="468" height="166" role="img" aria-label="parrock">
   <style>
     @keyframes cycle { 0% { stroke: #ff87af } 10% { stroke: #d787d7 } 20% { stroke: #af87ff } 30% { stroke: #87afff } 40% { stroke: #5fd7ff } 50% { stroke: #00d7d7 } 60% { stroke: #5fd7ff } 70% { stroke: #87afff } 80% { stroke: #af87ff } 90% { stroke: #d787d7 } 100% { stroke: #ff87af } }
-    @media (prefers-reduced-motion: no-preference) { path { animation: cycle 20s linear infinite } }
+    @media (prefers-reduced-motion: no-preference) { .letters path { animation: cycle 20s linear infinite } }
   </style>
   <rect width="468" height="166" rx="10" fill="#16161e"/>
-  <g fill="none" stroke-width="2">
+  <g fill="none" stroke-width="1.5" opacity=".8">
+    <path stroke="#ff87af" d="M19 24h6M22 21v6"/>
+    <path stroke="#b287fc" d="M57 44h2"/>
+    <path stroke="#f087be" d="M95 18h2"/>
+    <path stroke="#65d1ff" d="M145 36h6M148 33v6"/>
+    <path stroke="#e087ce" d="M204 16h2"/>
+    <path stroke="#49d7f6" d="M261 38h2"/>
+    <path stroke="#a393ff" d="M315 20h6M318 17v6"/>
+    <path stroke="#93a3ff" d="M371 34h2"/>
+    <path stroke="#25d7e6" d="M447 18h2"/>
+    <path stroke="#d187dd" d="M15 88h2"/>
+    <path stroke="#84b2ff" d="M91 146h2"/>
+    <path stroke="#00d7d7" d="M227 152h2"/>
+    <path stroke="#c187ed" d="M295 142h2"/>
+    <path stroke="#75c1ff" d="M435 140h2"/>
+  </g>
+  <g class="letters" fill="none" stroke-width="2">
     <path stroke="#ff87af" style="animation-delay:-0s" d="M406 42L413 42M416 42L423 42"/>
     <path stroke="#d787d7" style="animation-delay:-2s" d="M66 62L73 62M76 62L83 62M86 62L93 62M96 62L103 62M126 62L133 62M136 62L143 62M146 62L153 62M156 62L163 62M176 62L183 62M186 62L193 62M196 62L203 62M206 62L213 62M216 62L223 62M226 62L233 62M236 62L243 62M246 62L253 62M256 62L263 62M266 62L273 62M276 62L283 62M286 62L293 62M296 62L303 62M306 62L313 62M316 62L323 62M346 62L353 62M356 62L363 62M366 62L373 62M376 62L383 62M386 62L393 62M402.8 44L395.2 61.2M422.8 44L415.2 61.2M426 62L433 62M436 62L443 62"/>
     <path stroke="#af87ff" style="animation-delay:-4s" d="M62.8 64L55.2 81.2M76 82L83 82M86 82L93 82M105.2 64L112.8 81.2M122.8 64L115.2 81.2M136 82L143 82M146 82L153 82M167.2 64.4L170 68M182.8 64L175.2 81.2M196 82L203 82M206 82L213 82M216 82L223 82M232.8 64L225.2 81.2M246 82L253 82M256 82L263 82M266 82L273 82M282.8 64L275.2 81.2M296 82L303 82M306 82L313 82M325.2 64L332.8 81.2M342.8 64L335.2 81.2M356 82L363 82M366 82L373 82M376 82L383 82M392.8 64L385.2 81.2M412.8 64L405.2 81.2M422.8 64L415.2 81.2M426 82L433 82M442.8 64L435.2 81.2"/>
