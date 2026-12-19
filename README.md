@@ -15,6 +15,10 @@
 
 Run coding agents without permission prompts, and without giving them your whole computer. `parrock` opens a disposable [Podman](https://podman.io/) container for the current project, with Claude Code, OpenCode, Codex and Antigravity CLI already installed.
 
+<p align="center">
+  <img src="assets/demo.gif" alt="Terminal recording: parrock opens a container with no SSH keys inside, ocp starts OpenCode, /models-browser picks a DeepSeek model, and the agent fixes a failing test" width="800">
+</p>
+
 - **Isolated by default.** The agent sees your project at `/workspace` and nothing else from your home directory: no SSH keys, no other projects. Everything outside `/workspace` vanishes when the container stops, apart from a shared package cache. This guards against accidents, not malicious code; see [Security limits](#security-limits).
 - **Convenient.** One command starts a container or attaches to the running one, from any number of terminals. It keeps running when you close a shell, until `parrock --down`. Logins open in your host browser, and dev servers are reachable at the usual `localhost` port.
 - **More private inference when you want it.** `ocp` runs OpenCode on models served through Phala. It verifies Phala's secure-hardware gateway before sending any prompts, and requests zero data retention on every model call. See [Private inference with Phala](#private-inference-with-phala).
