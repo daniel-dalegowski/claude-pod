@@ -2,14 +2,9 @@
 // opencode takes model details from models.dev, so they are only spelled out for models missing there.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { getJson, usable } from './container-usable.mjs'
 
 const dir = process.argv[2]
-
-async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) })
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-  return res.json()
-}
 
 const [catalog, openrouter, phala] = await Promise.all([
   getJson('https://models.dev/api.json'),
@@ -17,16 +12,9 @@ const [catalog, openrouter, phala] = await Promise.all([
   getJson('https://inference.phala.com/v1/models'),
 ])
 
-// opencode needs tool calls and text output. Models that also output images, audio or video are media
-// generators, except OpenRouter's own routers, which list whatever the models behind them can do.
-// ':batch' models only work through OpenRouter's batch API.
-const usable = m =>
-  m.supported_parameters?.includes('tools') &&
-  (m.id.startsWith('openrouter/') || (m.architecture ?? m).output_modalities.every(x => x === 'text')) &&
-  !m.id.endsWith(':batch')
-
-// API prices are dollars per token (-1 when a router picks the model); opencode wants dollars per million.
-const price = p => Math.max(0, Number(p ?? 0) * 1e6)
+// opencode's cost figure is its own estimate from list prices, not what was billed, and it has no
+// setting to hide it. It only shows a cost above zero, so every model is priced at zero.
+const cost = { input: 0, output: 0, cache_read: 0, cache_write: 0 }
 
 function describe(m) {
   const input = (m.architecture ?? m).input_modalities.map(x => (x === 'file' ? 'pdf' : x))
@@ -40,12 +28,6 @@ function describe(m) {
     limit: {
       context: m.context_length,
       output: m.max_output_length ?? m.top_provider?.max_completion_tokens ?? 32_000,
-    },
-    cost: {
-      input: price(m.pricing.prompt),
-      output: price(m.pricing.completion),
-      cache_read: price(m.pricing.input_cache_read),
-      cache_write: price(m.pricing.input_cache_write),
     },
   }
 }
@@ -63,7 +45,7 @@ const orModels = openrouter.data.filter(usable)
 addToConfig('oc.json', 'openrouter', orModels, {
   whitelist: orModels.map(m => m.id),
   models: Object.fromEntries(
-    orModels.filter(m => !catalog.openrouter.models[m.id]).map(m => [m.id, describe(m)]),
+    orModels.map(m => [m.id, { ...(!catalog.openrouter.models[m.id] && describe(m)), cost }]),
   ),
 })
 
@@ -81,6 +63,7 @@ addToConfig('ocp.json', 'phala', phalaModels, {
           ...(m.supported_parameters.includes('reasoning') && { interleaved: { field: 'reasoning_content' } }),
         }),
         options: { provider: { zdr: true } },
+        cost,
       },
     ]),
   ),

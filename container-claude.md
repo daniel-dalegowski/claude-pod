@@ -41,6 +41,7 @@ You are running inside a disposable Debian (trixie) container managed by parrock
 - They need `OPENROUTER_API_KEY` and `PHALA_AI_API_KEY` respectively, passed in from the host when the container starts
 - `ocp` goes through Phala's verifying proxy (`pap`) and refuses to start if Phala's TEE attestation cannot be verified; there is no bypass
 - Use the wrappers rather than plain `opencode`, which can send prompts to any provider
+- `models --list [--phala] [SEARCH]` prints the models and list prices OpenRouter (or Phala) offers
 
 ## Docker / containers
 - The `docker` and `docker-compose` CLIs are installed, but they only work if the user started this container with `parrock --docker`, which mounts the host Podman/Docker socket at `/var/run/docker.sock`

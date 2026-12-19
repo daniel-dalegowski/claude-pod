@@ -29,6 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     hx \
     locales \
     unzip \
+    fzf \
     tar \
     wget \
     && rm -rf /var/lib/apt/lists/*
@@ -64,6 +65,9 @@ RUN npm install -g private-ai-proxy@latest
 # the download's checksum. Also unpinned. The test fails the build if curl did.
 RUN curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /usr/local/bin \
     && test -x /usr/local/bin/agy
+
+# Install OpenAI's Codex CLI, also unpinned.
+RUN npm install -g @openai/codex@latest
 
 # Colorful shell by default: Debian's stock .bashrc ships the colored prompt and
 # grep color aliases commented out. Enable them in /etc/skel so useradd copies
@@ -150,6 +154,19 @@ RUN mkdir -p /home/sandbox/.gemini/antigravity-cli && printf '%s\n' \
     '}' \
     > /home/sandbox/.gemini/antigravity-cli/settings.json
 
+# The same for 'codex'. Its own sandbox is off: the container is the sandbox.
+RUN mkdir -p /home/sandbox/.codex && printf '%s\n' \
+    'approval_policy = "never"' \
+    'sandbox_mode = "danger-full-access"' \
+    'check_for_update_on_startup = false' \
+    '' \
+    '[notice]' \
+    'hide_full_access_warning = true' \
+    '' \
+    '[projects."/workspace"]' \
+    'trust_level = "trusted"' \
+    > /home/sandbox/.codex/config.toml
+
 # Helix (hx) as the default editor, with its high-contrast theme.
 # true-color is forced because podman exec does not forward COLORTERM.
 RUN mkdir -p /home/sandbox/.config/helix && printf '%s\n' \
@@ -174,7 +191,7 @@ RUN printf '%s\n' \
 ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 ENV PATH=/home/sandbox/.local/bin:$PATH
 RUN mkdir -p /home/sandbox/.local/bin \
-    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.config /home/sandbox/.gemini /home/sandbox/.tmux.conf
+    && chown -R "${USER_UID}:${USER_GID}" /home/sandbox/.local /home/sandbox/.claude /home/sandbox/.config /home/sandbox/.gemini /home/sandbox/.codex /home/sandbox/.tmux.conf
 
 # Default plugin: ponytail (https://github.com/DietrichGebert/ponytail), which
 # steers the agent toward the simplest solution that works. Installed as the
@@ -253,9 +270,15 @@ RUN su - sandbox -c 'npm install --prefix ~/.config/opencode --no-audit --no-fun
         "@opencode-ai/plugin@$(opencode --version)" \
     && rm -rf ~/.npm'
 
+# 'models': browse the providers' models and prices (needs fzf). A symlink, so that its
+# import of container-usable.mjs resolves next to the real file.
+COPY container-browse.mjs /usr/local/share/parrock/container-browse.mjs
+RUN chmod +x /usr/local/share/parrock/container-browse.mjs \
+    && ln -s /usr/local/share/parrock/container-browse.mjs /usr/local/bin/models
+
 # Add the models OpenRouter and Phala currently offer to oc.json and ocp.json.
 # 'parrock --rebuild' passes a new REBUILD_ID each time, so this step is never cached.
-COPY container-models.mjs /usr/local/share/parrock/container-models.mjs
+COPY container-usable.mjs container-models.mjs /usr/local/share/parrock/
 ARG REBUILD_ID=0
 RUN echo "Fetching model lists (${REBUILD_ID})" \
     && node /usr/local/share/parrock/container-models.mjs /usr/local/share/parrock

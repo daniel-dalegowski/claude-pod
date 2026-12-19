@@ -6,7 +6,7 @@
 
 *parrock*: the Old English word behind "paddock", a fenced field to run loose in.
 
-A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run coding agents (Claude Code or opencode) without permission prompts. All other parts of the filesystem remain unreachable from within the pod.
+A disposable [Podman](https://podman.io/) sandbox that is scoped to a single project directory, making it relatively safe to run coding agents (Claude Code, opencode, Antigravity CLI or Codex) without permission prompts. All other parts of the filesystem remain unreachable from within the pod.
 
 - The project is mounted at `/workspace`, and nothing else from your home directory is visible.
 - Closing a shell doesn't stop it, and any number of terminals can attach at once. Only `parrock --down` ends a container session.
@@ -19,7 +19,9 @@ parrock             # the current folder is mounted at /workspace
 cla                 # runs `claude --dangerously-skip-permissions`
 oc                  # or opencode with OpenRouter, also without prompts
 ocp                 # or opencode with Phala, for more private inference
+models              # browse the models oc and ocp can use, with prices
 agy                 # or Google's Antigravity CLI, also without prompts
+codex               # or OpenAI's Codex, also without prompts
 parrock --down      # end the session after exiting the container
 ```
 
@@ -52,7 +54,7 @@ ln -s "$PWD/parrock" ~/.local/bin/parrock
 | `parrock --list` | List running parrock containers |
 | `parrock --prune` | Stop all parrock containers |
 | `parrock --rebuild` | Rebuild the image, reusing cached layers but fetching the current OpenRouter and Phala model lists |
-| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, Antigravity CLI, plugins and Debian updates |
+| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, Antigravity CLI, Codex, plugins and Debian updates |
 | `parrock --version` / `--help` | Print the version or the help text |
 
 The container name is a hash of the project path, so `--down` and `--fix-dns` must run from the same directory, or with the same `--path`, that started the container.
@@ -81,10 +83,16 @@ The image builds automatically on first run. If you editi the `Containerfile` or
 - `agy`, Google's coding agent. It runs without permission prompts, set in `~/.gemini/antigravity-cli/settings.json`.
 - Sign in with `agy login`, or `agy login --no-browser` to paste a code. The sign-in is not kept after `parrock --down`.
 
+**Codex:**
+- `codex`, set in `~/.codex/config.toml` to never ask and to run without its own sandbox.
+- Sign in with ChatGPT in the host browser, or with a key: `printenv OPENAI_API_KEY | codex login --with-api-key`. The sign-in is not kept after `parrock --down`.
+
 **opencode:**
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
 - Both offer only the tool-capable text models their provider listed when the image was built, so no image, audio or video generators; `parrock --rebuild` refreshes the lists.
 - Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.
+- `models` browses what each offers, with list prices, context size and details. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
+- Neither shows a cost estimate, because it is not what you were billed; check the provider's dashboard.
 - Each command is locked to its provider, even if the project's `opencode.json` names another. Plain `opencode` is not.
 - `ocp` requests zero data retention on every model call and turns session sharing off. A model with no zero-retention route refuses requests. Phala routes some models to other hosts, such as Chutes, NEAR AI and Tinfoil. Retention is provider policy, not something the TEE proves. Commands and web fetches the agent runs use the normal internet.
 - `ocp` runs opencode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy also checks the signed receipt of each response, but only after delivery, so a bad one is a warning, not a block. A live count beside the prompt turns red and a message pops up if there is a problem, and `ocp` prints a summary when you exit. It accepts any genuine gateway build rather than a list of reviewed ones. These checks guard the path to Phala, not the container itself: anything running inside it, such as an agent, can change `ocp` or opencode, and it can already read the project.
