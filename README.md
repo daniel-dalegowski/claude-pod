@@ -13,20 +13,20 @@
 
 *parrock*: the Old English word behind "paddock", a fenced field to run loose in.
 
-Run coding agents without permission prompts, and without giving them your whole computer. `parrock` opens a disposable [Podman](https://podman.io/) container for the current project, with Claude Code, opencode, Codex and Antigravity CLI already installed.
+Run coding agents without permission prompts, and without giving them your whole computer. `parrock` opens a disposable [Podman](https://podman.io/) container for the current project, with Claude Code, OpenCode, Codex and Antigravity CLI already installed.
 
 - **Isolated by default.** The agent sees your project at `/workspace` and nothing else from your home directory: no SSH keys, no other projects. Everything outside `/workspace` vanishes when the container stops, apart from a shared package cache. This guards against accidents, not malicious code; see [Security limits](#security-limits).
 - **Convenient.** One command starts a container or attaches to the running one, from any number of terminals. It keeps running when you close a shell, until `parrock --down`. Logins open in your host browser, and dev servers are reachable at the usual `localhost` port.
-- **More private inference when you want it.** `ocp` runs opencode on models served through Phala. It verifies Phala's secure-hardware gateway before sending any prompts, and requests zero data retention on every model call. See [Private inference with Phala](#private-inference-with-phala).
-- **A model browser inside opencode.** Type `/models-browser` to compare models by price, context size and more, then pick one without leaving your session. See [Model browser](#model-browser).
+- **More private inference when you want it.** `ocp` runs OpenCode on models served through Phala. It verifies Phala's secure-hardware gateway before sending any prompts, and requests zero data retention on every model call. See [Private inference with Phala](#private-inference-with-phala).
+- **A model browser inside OpenCode.** Type `/models-browser` to compare models by price, context size and more, then pick one without leaving your session. See [Model browser](#model-browser).
 
 ## Quick start
 
 ```sh
 parrock             # the current folder is mounted at /workspace 
 cla                 # runs `claude --dangerously-skip-permissions`
-oc                  # or opencode with OpenRouter, also without prompts
-ocp                 # or opencode with Phala, for more private inference
+oc                  # or OpenCode with OpenRouter, also without prompts
+ocp                 # or OpenCode with Phala, for more private inference
 models              # browse the models oc and ocp can use, with prices
 agy                 # or Google's Antigravity CLI, also without prompts
 codex               # or OpenAI's Codex, also without prompts
@@ -72,7 +72,7 @@ fpath+=(/path/to/parrock/completions)
 | `parrock --list` | List running parrock containers |
 | `parrock --prune` | Stop all parrock containers |
 | `parrock --rebuild` | Rebuild the image, reusing cached layers but fetching the current OpenRouter and Phala model lists |
-| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, opencode, Antigravity CLI, Codex, plugins and Debian updates |
+| `parrock --rebuild --no-cache` | Rebuild from scratch: latest Claude Code, OpenCode, Antigravity CLI, Codex, plugins and Debian updates |
 | `parrock --version` / `--help` | Print the version or the help text |
 
 The container name is a hash of the project path, so `--down` and `--fix-dns` must run from the same directory, or with the same `--path`, that started the container.
@@ -85,9 +85,9 @@ The image builds automatically on first run. If you edit the `Containerfile` or 
 
 ## Private inference with Phala
 
-`oc` and `ocp` are both opencode: `oc` uses OpenRouter, and `ocp` uses Phala, for work you would rather keep more private. Export `PHALA_AI_API_KEY` on the host before the container starts, then run `ocp`.
+`oc` and `ocp` are both OpenCode: `oc` uses OpenRouter, and `ocp` uses Phala, for work you would rather keep more private. Export `PHALA_AI_API_KEY` on the host before the container starts, then run `ocp`.
 
-- **Verified connection:** `ocp` runs opencode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy accepts any genuine gateway build rather than a list of reviewed ones.
+- **Verified connection:** `ocp` runs OpenCode through Phala's [Private AI Proxy](https://docs.phala.com/phala-cloud/confidential-ai/agents/private-ai-proxy), which verifies the attestation of Phala's gateway and pins the connection to it. If that fails, `ocp` does not start. The proxy accepts any genuine gateway build rather than a list of reviewed ones.
 - **Signed receipts:** The proxy also checks the signed receipt of each response, but only after delivery, so a bad one is a warning, not a block. A live count beside the prompt turns red and a message pops up if there is a problem, and `ocp` prints a summary when you exit.
 - **Zero data retention:** `ocp` requests zero data retention on every model call and turns session sharing off. A model with no zero-retention route refuses requests.
 
@@ -100,11 +100,11 @@ The image builds automatically on first run. If you edit the `Containerfile` or 
 What this does not cover:
 
 - Phala routes some models to other hosts, such as Chutes, NEAR AI and Tinfoil. Retention is provider policy, not something the TEE proves. Commands and web fetches the agent runs use the normal internet.
-- These checks guard the path to Phala, not the container itself: anything running inside it, such as an agent, can change `ocp` or opencode, and it can already read the project.
+- These checks guard the path to Phala, not the container itself: anything running inside it, such as an agent, can change `ocp` or OpenCode, and it can already read the project.
 
 ## Model browser
 
-Inside `oc` or `ocp`, `/models-browser` opens a full-screen list of the models your provider offers, with list prices, context size and details. Enter opens opencode's model picker with your choice highlighted; Enter again selects it.
+Inside `oc` or `ocp`, `/models-browser` opens a full-screen list of the models your provider offers, with list prices, context size and details. Enter opens OpenCode's model picker with your choice highlighted; Enter again selects it.
 
 From the shell, `models` opens the same browser for both providers. For Phala models it also shows the hosts serving each one. Tab switches between OpenRouter and Phala; click a column title, or press its `alt` key, to sort by it. Enter prints the id: `oc -m "$(models)"`, or `ocp -m "$(models --phala)"`. `models --list glm` prints a plain table.
 
@@ -134,7 +134,7 @@ From the shell, `models` opens the same browser for both providers. For Phala mo
 - `codex`, set in `~/.codex/config.toml` to never ask and to run without its own sandbox.
 - Sign in with ChatGPT in the host browser, or with a key: `printenv OPENAI_API_KEY | codex login --with-api-key`. The sign-in is not kept after `parrock --down`.
 
-**opencode:**
+**OpenCode:**
 - `oc` uses OpenRouter and `ocp` uses Phala. Both approve every tool call without asking and default to GLM 5.3 (`-m` picks another model). Arguments pass through: `oc run "fix the bug"`.
 - Both offer only the tool-capable text models their provider listed when the image was built, so no image, audio or video generators; `parrock --rebuild` refreshes the lists.
 - Export `OPENROUTER_API_KEY` and/or `PHALA_AI_API_KEY` on the host before the container starts. For a running container, `parrock --down` first.

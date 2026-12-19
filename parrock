@@ -60,7 +60,7 @@ OPTIONS:
   --prune               Force-stop and remove all parrock containers
   --rebuild             Rebuild the base sandbox image
   --no-cache            With --rebuild: ignore cached layers, so the latest
-                        Claude Code, opencode, Antigravity CLI,
+                        Claude Code, OpenCode, Antigravity CLI,
                         Codex, plugins and Debian updates are fetched
   --fix-dns             Refresh /etc/resolv.conf inside this project's
                         container from the host's current one. Long-lived
@@ -224,8 +224,8 @@ show_commands() {
 cla|Claude Code
 codex|OpenAI Codex
 agy|Google Antigravity
-oc|opencode via OpenRouter
-ocp|opencode via Phala, for more private inference
+oc|OpenCode via OpenRouter
+ocp|OpenCode via Phala, for more private inference
 models|model prices and details; /models-browser inside oc and ocp
 EOF
     printf '\n %sThese agents dangerously skip permission prompts: they can run commands\n and change or delete your project files without asking.\n\n To stop the container: exit, then run parrock --down.%s\n\n' \

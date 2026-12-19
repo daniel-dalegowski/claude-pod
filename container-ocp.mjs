@@ -60,7 +60,7 @@ const proxyUrl = await new Promise(resolve => {
     proxyStopped = true
     // Without the proxy, opencode would retry forever.
     if (opencode) opencode.kill()
-    else say(`Phala could not be verified, so opencode was not started: ${fatal}`)
+    else say(`Phala could not be verified, so OpenCode was not started: ${fatal}`)
     resolve()
   }
   // 'close' comes after the last output line, unlike 'exit'.

@@ -36,8 +36,8 @@ You are running inside a disposable Debian (trixie) container managed by parrock
 - Authentication uses OAuth via the host browser (opened automatically via D-Bus portal), or `ANTHROPIC_API_KEY` if set on the host
 - Tool permissions are pre-approved in `~/.claude/settings.json`; all standard tools (Bash, Read, Edit, Write, WebFetch, etc.) are allowed without prompting
 
-## Running opencode
-- `oc` runs opencode with OpenRouter and `ocp` runs it with Phala (zero data retention requested); both approve all tool calls without prompting
+## Running OpenCode
+- `oc` runs OpenCode with OpenRouter and `ocp` runs it with Phala (zero data retention requested); both approve all tool calls without prompting
 - They need `OPENROUTER_API_KEY` and `PHALA_AI_API_KEY` respectively, passed in from the host when the container starts
 - `ocp` goes through Phala's verifying proxy (`pap`) and refuses to start if Phala's TEE attestation cannot be verified; there is no bypass
 - Use the wrappers rather than plain `opencode`, which can send prompts to any provider
@@ -60,7 +60,7 @@ You are running inside a disposable Debian (trixie) container managed by parrock
 - Never manually wrap a paragraph's prose across multiple lines to fit a target column width — write each paragraph as a single unwrapped line and let the reader's own editor/viewer word-wrap it for display
 - This doesn't restrict normal structural line breaks (between paragraphs, list items, headings, etc.) — only the practice of hard-wrapping one paragraph's text into several lines
 
-## Escalation (Claude Code only; ignore in opencode, which lacks these agents)
+## Escalation (Claude Code only; ignore in OpenCode, which lacks these agents)
 - Two failed fixes on the same problem → stop and hand off to `debugger`. Don't try a third time yourself.
 - `debugger` says it's a design problem, or a subsystem keeps breaking → `architect`.
 - Before writing code for geometry, camera/projection math, coordinate transforms, numerics, concurrency, or anything with subtle invariants → `architect` first, then implement from its spec.
