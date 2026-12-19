@@ -1,0 +1,32 @@
+#compdef parrock
+# Zsh completion for parrock. Options can be typed without their dashes: 'd<Tab>' gives --down.
+
+local cur=${words[CURRENT]} opt
+local -a opts matches
+
+# After '--' comes a command for the container.
+local end=${words[(i)--]}
+if (( end < CURRENT )); then
+    shift $end words
+    (( CURRENT -= end ))
+    _normal
+    return
+fi
+[[ ${words[CURRENT-1]} == --path ]] && { _directories; return }
+
+opts=(--path --docker --down --stop --list --prune --rebuild --fix-dns --version --help)
+(( ${words[(I)--rebuild]} && ${words[(I)--rebuild]} != CURRENT )) && opts=(--no-cache)
+local word=${cur##-#}
+for opt in $opts; do
+    # 'd' and 'do' mean --down; --docker, the unsafe one, takes 'doc'.
+    [[ $opt == --docker && ($word == d || $word == do) ]] && continue
+    [[ ${opt#--} == ${word}* ]] && matches+=($opt)
+done
+
+# -U: the matches replace what was typed, although they do not start with it.
+if (( $#matches )); then
+    compadd -U -- $matches
+elif [[ $cur != -* ]]; then
+    # Otherwise it is the project directory.
+    _directories
+fi

@@ -28,6 +28,8 @@ stdenv.mkDerivation {
     install -Dm644 agents/architect.md "$datadir/agents/architect.md"
 
     install -Dm755 parrock "$out/bin/parrock"
+    install -Dm644 completions/parrock.bash "$out/share/bash-completion/completions/parrock"
+    install -Dm644 completions/_parrock "$out/share/zsh/site-functions/_parrock"
     # Replace the runtime self-location with the fixed Nix store path so
     # 'podman build' finds the Containerfile and COPY sources correctly.
     sed -i "s|^SCRIPT_DIR=.*|SCRIPT_DIR=\"$datadir\"|" "$out/bin/parrock"

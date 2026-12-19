@@ -42,6 +42,16 @@ programs.parrock.enable = true;
 ln -s "$PWD/parrock" ~/.local/bin/parrock
 ```
 
+**Tab completion** for bash and zsh: options can be typed without dashes, so `parrock d<Tab>` gives `parrock --down`. Home-manager installs it with the package, if home-manager manages your shell. Otherwise, from the checkout:
+
+```sh
+# bash (needs the bash-completion package)
+mkdir -p ~/.local/share/bash-completion/completions
+ln -s "$PWD/completions/parrock.bash" ~/.local/share/bash-completion/completions/parrock
+# zsh: add to ~/.zshrc, before compinit
+fpath+=(/path/to/parrock/completions)
+```
+
 ## Usage
 
 | Command | Effect |
