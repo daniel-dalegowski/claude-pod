@@ -52,7 +52,7 @@ You are running inside a disposable Debian (trixie) container managed by parrock
 - Wayland and X11 are passed through from the host display
 - GUI applications you launch will appear on the host desktop via XWayland
 - `SDL_VIDEODRIVER=x11` is set globally — SDL2/pygame apps go through XWayland rather than native Wayland (native Wayland silently fails to show windows in this passthrough setup)
-- `xdg-open <url>` opens URLs in the host browser via the D-Bus desktop portal. Only the portals are reachable on the session bus; notifications, keyring and other host services are not
+- `xdg-open <url>` opens URLs in the host browser via the D-Bus desktop portal. Only the OpenURI portal is reachable on the session bus; other portals, notifications, keyring and other host services are not
 - For CLI OAuth flows (e.g. `claude`, `gh auth login`), the browser will open automatically on the host
 - **Screenshot tools (`scrot`, `xwd`, GNOME D-Bus screenshot API) do not work inside the container** — the Wayland compositor blocks cross-process X11 capture for security reasons. To verify a GUI app is working, ask the user to look at their screen directly.
 

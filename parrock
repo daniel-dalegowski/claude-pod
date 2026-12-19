@@ -41,7 +41,7 @@ down when a shell closes — only 'parrock --down' ends it.
 Every container gets:
   - Host networking: any port the container binds is reachable on the host
   - Display passthrough: Wayland (preferred) or X11 fallback, plus /dev/dri
-  - Desktop portals only (via xdg-dbus-proxy): xdg-open inside the container
+  - The OpenURI portal only (via xdg-dbus-proxy): xdg-open inside the container
     opens the host browser. The rest of the host D-Bus session is not exposed.
   - ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY (for oc)
     and PHALA_AI_API_KEY (for ocp) forwarded if set on the host when the container starts
@@ -116,9 +116,24 @@ warn() {
 
 require_image() {
     if ! podman image exists "$IMAGE_NAME" 2>/dev/null; then
-        echo "Image '${IMAGE_NAME}' not found. Building it now..."
-        rebuild_image
+        echo "Image '${IMAGE_NAME}' not found. Building it now..." >&2
+        rebuild_image >&2
     fi
+}
+
+# Serialise start, --down and --prune for one project: holds the lock on fd 9 until it is closed or
+# this shell exits. Run whatever follows with 9>&-, or a process it leaves behind keeps the lock.
+# In $HOME because XDG_RUNTIME_DIR may not exist, and containers can never mount $HOME.
+# Never delete the file: a waiter would then hold a lock on a file nobody else opens.
+lock_project() {
+    local dir="$HOME/.local/state/parrock"
+    # shellcheck disable=SC2174  # 700 is only needed here: no other user can then hold the lock
+    mkdir -p -m 700 "$dir"
+    exec 9>"$dir/$1.lock"
+    flock -n 9 || {
+        echo "Waiting for another parrock command on $1 to finish (Ctrl-C to give up) ..." >&2
+        flock 9
+    }
 }
 
 # Per-container directory holding the filtered D-Bus socket and the proxy's pid.
@@ -135,7 +150,7 @@ stop_dbus_proxy() {
     rm -rf "$dir"
 }
 
-# Start xdg-dbus-proxy so the container reaches only the desktop portals
+# Start xdg-dbus-proxy so the container reaches only the OpenURI portal
 # (enough for xdg-open / OAuth). The raw session bus would let anything inside
 # run arbitrary host commands, e.g. through the systemd user manager.
 # shortcut: a proxy outlives a container stopped outside parrock; it is
@@ -147,7 +162,7 @@ start_dbus_proxy() {
     mkdir -p "$dir"
     # setsid: keep the proxy alive when the terminal that started it closes.
     setsid xdg-dbus-proxy "$bus_addr" "$dir/bus" --filter \
-        --talk='org.freedesktop.portal.*' </dev/null >/dev/null 2>&1 &
+        --call='org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.*' </dev/null >/dev/null 2>&1 &
     echo $! > "$dir/pid"
     local _
     for _ in {1..50}; do
@@ -231,6 +246,8 @@ rebuild_image() {
     echo "Building ${IMAGE_NAME} from ${containerfile} ..."
     local cache_args=()
     $NO_CACHE && cache_args=(--no-cache)
+    local old_id
+    old_id="$(podman image inspect --format '{{.Id}}' "$IMAGE_NAME" 2>/dev/null || true)"
     podman build "${cache_args[@]}" \
         --build-arg "USER_UID=$(id -u)" \
         --build-arg "USER_GID=$(id -g)" \
@@ -238,13 +255,17 @@ rebuild_image() {
         -t "$IMAGE_NAME" \
         -f "$containerfile" \
         "$SCRIPT_DIR"
+    # Remove the replaced image, unless it has another tag or (podman refuses) a container uses it.
+    if [[ -n "$old_id" && "$(podman image inspect --format '{{len .RepoTags}}' "$old_id" 2>/dev/null)" == 0 ]]; then
+        podman rmi "$old_id" >/dev/null 2>&1 || true
+    fi
     echo "Image '${IMAGE_NAME}' built successfully."
 }
 
 cmd_list() {
     local lines
-    lines="$(podman ps --filter "name=${CONTAINER_PREFIX}-" \
-        --format "{{.Names}}\t{{.Status}}\t{{index .Labels \"parrock.project\"}}" 2>/dev/null || true)"
+    lines="$(podman ps --filter "label=parrock.project" \
+        --format "{{.Names}}\t{{.Status}}\t{{index .Labels \"parrock.project\"}}")"
     if [[ -z "$lines" ]]; then
         echo "No parrock containers are running."
         return
@@ -256,12 +277,16 @@ cmd_list() {
 }
 
 cmd_prune() {
-    local dir
+    local dir name
     for dir in "$(proxy_dir_for "")"*/; do
-        [[ -d "$dir" ]] && stop_dbus_proxy "$(basename "$dir")"
+        [[ -d "$dir" ]] || continue
+        name="$(basename "$dir")"
+        lock_project "$name"
+        stop_dbus_proxy "$name"
     done
+    exec 9>&-
     local ids
-    ids="$(podman ps -q --filter "name=${CONTAINER_PREFIX}-" 2>/dev/null || true)"
+    ids="$(podman ps -q --filter "label=parrock.project")"
     if [[ -z "$ids" ]]; then
         echo "No parrock containers running."
         return
@@ -304,6 +329,14 @@ start_container() {
     local project_dir="$2"
     local with_docker="$3"
 
+    # A stopped or never-started leftover would block the name. Without --force podman refuses to
+    # remove a paused container; stop here then, before start_dbus_proxy kills the proxy it uses.
+    if ! podman rm "$container_name" >/dev/null 2>&1 && podman container exists "$container_name"; then
+        echo "Error: container ${container_name} exists but is not running, and podman will not remove it." >&2
+        echo "If it is paused, resume it with: podman unpause ${container_name}" >&2
+        exit 1
+    fi
+
     local xdg_rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
     local -a args=(
@@ -311,6 +344,7 @@ start_container() {
         --detach
         --name "$container_name"
         --hostname "parrock"
+        --add-host "parrock:127.0.0.1"  # or sudo warns that it cannot resolve the hostname
         --rm
         --userns=keep-id
         --network=host
@@ -336,8 +370,8 @@ start_container() {
         if [[ -S "$wayland_sock" ]]; then
             args+=(
                 -v "${wayland_sock}:${wayland_sock}"
-                -e "WAYLAND_DISPLAY=${WAYLAND_DISPLAY}"
-                -e "XDG_RUNTIME_DIR=${xdg_rt}"
+                # Full path, so XDG_RUNTIME_DIR can stay unset: podman would create it as root, unwritable.
+                -e "WAYLAND_DISPLAY=${wayland_sock}"
             )
         fi
     fi
@@ -358,7 +392,7 @@ start_container() {
         fi
     fi
 
-    # D-Bus, filtered to desktop portals — lets xdg-open open URLs in the host
+    # D-Bus, filtered to the OpenURI portal — lets xdg-open open URLs in the host
     # browser, which is essential for CLI OAuth flows (claude auth, etc.).
     # The proxy's directory is mounted, not the socket, so a restarted proxy
     # is still reachable. Never fall back to the raw bus.
@@ -420,8 +454,9 @@ start_container() {
 
     args+=("$IMAGE_NAME")
 
-    echo "Starting new container for ${project_dir} ..."
-    if ! podman "${args[@]}"; then
+    # stdout belongs to the command given after '--'.
+    echo "Starting new container for ${project_dir} ..." >&2
+    if ! podman "${args[@]}" >&2; then
         stop_dbus_proxy "$container_name"
         exit 1
     fi
@@ -469,6 +504,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         --)
             shift
+            [[ $# -eq 0 ]] && { echo "Error: no command specified after '--'." >&2; exit 1; }
             TRAILING_CMD=("$@")
             HAS_TRAILING=true
             break
@@ -495,6 +531,20 @@ if $NO_CACHE && ! $DO_REBUILD; then
     echo "Error: --no-cache only applies to --rebuild." >&2
     exit 1
 fi
+actions=0
+for action in $DO_REBUILD $DO_LIST $DO_PRUNE $DO_DOWN $DO_FIX_DNS $HAS_TRAILING; do
+    if $action; then actions=$((actions + 1)); fi
+done
+if ((actions > 1)); then
+    echo "Error: --rebuild, --list, --prune, --down, --fix-dns and '-- COMMAND' cannot be combined." >&2
+    exit 1
+fi
+for tool in podman flock; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "Error: $tool is not installed or not on PATH." >&2
+        exit 1
+    fi
+done
 if $DO_REBUILD; then rebuild_image; exit 0; fi
 if $DO_LIST;    then cmd_list;      exit 0; fi
 if $DO_PRUNE;   then cmd_prune;     exit 0; fi
@@ -527,7 +577,8 @@ CONTAINER_NAME="$(container_name_for "$PROJECT_DIR")"
 # ---------------------------------------------------------------------------
 
 if $DO_DOWN; then
-    cmd_down "$CONTAINER_NAME"
+    lock_project "$CONTAINER_NAME"
+    cmd_down "$CONTAINER_NAME" 9>&-
     exit 0
 fi
 
@@ -542,14 +593,16 @@ fi
 
 require_image
 
+lock_project "$CONTAINER_NAME"
 if ! is_running "$CONTAINER_NAME"; then
     start_container "$CONTAINER_NAME" "$PROJECT_DIR" "$DO_DOCKER"
 else
-    echo "Attaching to existing container for ${PROJECT_DIR} ..."
+    echo "Attaching to existing container for ${PROJECT_DIR} ..." >&2
     if $DO_DOCKER && [[ "$(podman inspect --format '{{index .Config.Labels "parrock.docker"}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]]; then
         warn "--docker ignored; this container was started without it. Run 'parrock --down' and start again with --docker."
     fi
-fi
+fi 9>&-
+exec 9>&-
 
 # ---------------------------------------------------------------------------
 # Exec: one-off command or interactive shell
@@ -568,13 +621,17 @@ restore_terminal() {
 trap restore_terminal EXIT
 
 if $HAS_TRAILING; then
-    if [[ ${#TRAILING_CMD[@]} -eq 0 ]]; then
-        echo "Error: no command specified after '--'." >&2
-        exit 1
-    fi
-    # -t only with a terminal: podman exec -t fails in scripts, cron and pipes.
+    # -t only with a terminal at both ends: podman exec -t fails in scripts, cron and pipes,
+    # and gives piped output CRLF line endings.
     exec_flags=(-i -e COLORTERM)
-    [[ -t 0 ]] && exec_flags+=(-t)
+    [[ -t 0 && -t 1 ]] && exec_flags+=(-t)
+    # A new container is still fetching package lists, and an apt-get install would fail without them.
+    # The grep skips the wait in containers from an image older than this file.
+    podman exec "$CONTAINER_NAME" bash -c 'for _ in {1..600}; do
+        [[ -e /tmp/parrock-ready ]] || ! grep -q parrock-ready /usr/local/bin/parrock-init && exit
+        sleep 0.1
+    done
+    echo "Warning: package lists are still downloading; continuing without them." >&2' </dev/null
     podman exec "${exec_flags[@]}" --workdir /workspace "$CONTAINER_NAME" "${TRAILING_CMD[@]}"
 else
     # Clear the screen for the banner. PARROCK_QUIET=1 leaves it alone.

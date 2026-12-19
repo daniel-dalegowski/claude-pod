@@ -1,10 +1,12 @@
 # Bash completion for parrock. Options can be typed without their dashes: 'd<Tab>' gives --down.
 _parrock() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} word opt i
+    local opts="--path --docker --down --stop --list --prune --rebuild --fix-dns --version --help"
     COMPREPLY=()
     # After '--' comes a command for the container.
     for ((i = 1; i < COMP_CWORD; i++)); do
         [[ ${COMP_WORDS[i]} == -- ]] && { compopt -o default; return; }
+        [[ ${COMP_WORDS[i]} == --rebuild ]] && opts="--no-cache"
     done
     if [[ $prev == --path ]]; then
         compopt -o filenames
@@ -12,8 +14,6 @@ _parrock() {
         return
     fi
 
-    local opts="--path --docker --down --stop --list --prune --rebuild --fix-dns --version --help"
-    [[ " ${COMP_WORDS[*]} " == *" --rebuild "* ]] && opts="--no-cache"
     word=${cur#"${cur%%[!-]*}"}
     for opt in $opts; do
         # 'd' and 'do' mean --down; --docker, the unsafe one, takes 'doc'.

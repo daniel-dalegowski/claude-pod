@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test the start lock (fake podman)
+        run: ./tests/start-race.sh
+
       - name: Install podman (README step)
         run: sudo apt-get update && sudo apt-get install -y podman xdg-dbus-proxy
 
@@ -56,4 +59,14 @@ jobs:
             ! PATH=/tmp/bad:\$PATH ocp models || exit 1
           '" /dev/null
           parrock --list | grep -q /tmp/project
+          # Only the command's own output may reach stdout, when attaching and when starting.
+          test "$(parrock -- echo hi | od -An -c | tr -d ' ')" = 'hi\n'
           parrock --down
+          test -z "$(podman ps -aq)"
+          test "$(parrock -- echo hi | od -An -c | tr -d ' ')" = 'hi\n'
+          parrock --down
+          # The home directory and anything above it must never be mounted.
+          for dir in "$HOME" "$(dirname "$HOME")" /; do
+            if parrock --path "$dir" -- true; then exit 1; fi
+          done
+          test -z "$(podman ps -aq)"

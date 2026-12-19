@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxi6 \
     libxrandr2 \
     docker.io \
+    docker-cli \
     docker-compose \
     python3-pip \
     python3-venv \
@@ -279,26 +280,29 @@ COPY container-browse.mjs /usr/local/share/parrock/container-browse.mjs
 RUN chmod +x /usr/local/share/parrock/container-browse.mjs \
     && ln -s /usr/local/share/parrock/container-browse.mjs /usr/local/bin/models
 
-# Add the models OpenRouter and Phala currently offer to oc.json and ocp.json.
-# 'parrock --rebuild' passes a new REBUILD_ID each time, so this step is never cached.
 COPY container-usable.mjs container-models.mjs /usr/local/share/parrock/
-ARG REBUILD_ID=0
-RUN echo "Fetching model lists (${REBUILD_ID})" \
-    && node /usr/local/share/parrock/container-models.mjs /usr/local/share/parrock
 
 # Mount point for the project directory
 RUN mkdir -p /workspace && chown "${USER_UID}:${USER_GID}" /workspace
 
 # Init script: refresh package lists when the container first starts, then idle.
+# /tmp/parrock-ready tells 'parrock -- COMMAND' that the lists are there (or the update failed).
+# Bash stays PID 1, rather than exec'ing sleep, because it reaps orphaned processes.
 # This runs as the sandbox user (which has NOPASSWD apt-get), so no root needed.
 RUN printf '%s\n' \
     '#!/bin/bash' \
     'echo "[parrock] Refreshing package index..."' \
     'sudo apt-get update -qq 2>&1 || echo "[parrock] Warning: apt-get update failed (continuing anyway)"' \
     'echo "[parrock] Ready."' \
-    'exec sleep infinity' \
+    'touch /tmp/parrock-ready' \
+    'sleep infinity & wait' \
     > /usr/local/bin/parrock-init \
     && chmod +x /usr/local/bin/parrock-init
+
+# Keep downloaded packages in the shared apt cache volume. The base image's docker-clean
+# deletes them after every install and update, even ones another container is about to install.
+RUN rm /etc/apt/apt.conf.d/docker-clean \
+    && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-packages
 
 # Egress firewall extension point:
 # To add a per-session outbound allowlist, place an init-firewall.sh here that
@@ -311,8 +315,15 @@ RUN printf '%s\n' \
 # Placed after all root-level installs to /usr/local above (claude, cla, opencode, etc.).
 RUN chown -R "${USER_UID}:${USER_GID}" /usr/local
 
+# Add the models OpenRouter and Phala currently offer to oc.json and ocp.json.
+# 'parrock --rebuild' passes a new REBUILD_ID each time, so this step is never cached,
+# nor is any step after it. Keep it last.
+ARG REBUILD_ID=0
+RUN echo "Fetching model lists (${REBUILD_ID})" \
+    && node /usr/local/share/parrock/container-models.mjs /usr/local/share/parrock
+
 WORKDIR /workspace
 USER sandbox
-# sleep infinity ignores SIGTERM; skip straight to SIGKILL so --stop is instant.
+# PID 1 ignores SIGTERM; skip straight to SIGKILL so --stop is instant.
 STOPSIGNAL SIGKILL
 CMD ["/usr/local/bin/parrock-init"]
